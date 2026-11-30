@@ -1356,6 +1356,14 @@ export default function MenuDrawer({
                 <ButtonRow icon={FileText} label="Terms and privacy policy" onClick={() => setView('terms')} />
                 <ButtonRow icon={Info} label="About AIVO" note={`Version ${APP_VERSION}`} onClick={() => setView('about')} />
               </Section>
+
+              {/* Log out sits at the very end of the scrollable menu; a centered modal asks for a second tap so it is never pressed by accident */}
+              <div className="pb-2">
+                <button type="button" onClick={() => setConfirming(true)}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-red-500/40 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10">
+                  <LogOut size={16} /> Log out
+                </button>
+              </div>
             </div>
           )}
 
@@ -1372,8 +1380,22 @@ export default function MenuDrawer({
         </div>
 
         {toastMsg && (
-          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-5">
+          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-5">
             <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-lg">{toastMsg}</span>
+          </div>
+        )}
+
+        {confirming && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-black/70 px-6" onClick={() => setConfirming(false)}>
+            <div role="alertdialog" aria-modal="true" aria-label="Confirm log out" onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-2xl border border-white/10 bg-[#181818] p-5 shadow-2xl">
+              <p className="text-base font-bold">Log out of AIVO?</p>
+              <p className="mt-1 text-sm text-white/50">Your plans and progress stay saved.</p>
+              <div className="mt-5 flex gap-2">
+                <button type="button" autoFocus onClick={() => setConfirming(false)} className="flex-1 rounded-full border border-white/20 py-2.5 text-sm font-semibold transition hover:bg-white/5">Stay</button>
+                <button type="button" onClick={onLogout} className="flex-1 rounded-full bg-red-500 py-2.5 text-sm font-bold text-white transition hover:brightness-110">Log out</button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1391,24 +1413,6 @@ export default function MenuDrawer({
           </div>
         )}
 
-        {/* Log out is last and needs a second tap, so it is never pressed by accident */}
-        <footer className="border-t border-white/10 p-5">
-          {confirming ? (
-            <div role="alertdialog" aria-label="Confirm log out">
-              <p className="text-sm font-semibold">Log out of AIVO?</p>
-              <p className="mt-0.5 text-xs text-white/50">Your plans and progress stay saved.</p>
-              <div className="mt-3 flex gap-2">
-                <button type="button" onClick={() => setConfirming(false)} className="flex-1 rounded-full border border-white/20 py-2.5 text-sm font-semibold transition hover:bg-white/5">Stay</button>
-                <button type="button" onClick={onLogout} className="flex-1 rounded-full bg-red-500 py-2.5 text-sm font-bold text-white transition hover:brightness-110">Log out</button>
-              </div>
-            </div>
-          ) : (
-            <button type="button" onClick={() => setConfirming(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-red-500/40 py-3 text-sm font-semibold text-red-400 transition hover:bg-red-500/10">
-              <LogOut size={16} /> Log out
-            </button>
-          )}
-        </footer>
       </aside>
     </div>,
     document.body,
