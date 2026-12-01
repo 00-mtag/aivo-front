@@ -31,6 +31,7 @@ export default function Register() {
       clearSession()
       throw error
     }
+    try { sessionStorage.setItem('aivo_welcome', '1') } catch { /* ignore */ }   // lets the dashboard show its loading cards
     markPanelLoaded('dashboard')
     setSignedIn(true)
   }

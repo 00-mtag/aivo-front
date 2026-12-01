@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import Sidebar from '../components/dashboard/Sidebar'
@@ -8,6 +8,7 @@ import NotificationsBell from '../components/dashboard/NotificationsBell'
 import { BmiCard, FitnessSummary } from '../components/dashboard/Cards'
 import Suggestions from '../components/dashboard/Suggestions'
 import WeekCalendar from '../components/dashboard/WeekCalendar'
+import DashboardSkeleton from '../components/dashboard/SkeletonCards'
 import { api, clearSession, errorsFrom, saveSession } from '../lib/api'
 import { calculateProfileTdee, getProfile, recommendedDailyCalories, saveProfile } from '../lib/profile'
 import { recommend, todayFocus } from '../lib/recommend'
@@ -48,6 +49,16 @@ export default function Dashboard() {
   const greeting = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
   const [menuOpen, setMenuOpen] = useState(false)
   const [accountUser, setAccountUser] = useState(sessionUser)
+  // Loading cards shown briefly right after login/register (flag is set in Login.jsx / Register.jsx)
+  const [showSkeleton, setShowSkeleton] = useState(() => {
+    try { return sessionStorage.getItem('aivo_welcome') === '1' } catch { return false }
+  })
+  useEffect(() => {
+    if (!showSkeleton || loading) return
+    try { sessionStorage.removeItem('aivo_welcome') } catch { /* ignore */ }
+    const t = setTimeout(() => setShowSkeleton(false), 1400)
+    return () => clearTimeout(t)
+  }, [showSkeleton, loading])
   const [, refresh] = useState(0)   // re-reads the profile after it is edited in the menu
   const menuBtn = useRef(null)
   const onLoaded = () => { finishLoading(); window.scrollTo(0, 0) }   // widgets that scroll themselves into view while loading cannot leave the page halfway down
@@ -137,31 +148,33 @@ export default function Dashboard() {
           </div>
         </header>
 
-        <div className="mt-8 grid gap-5 xl:grid-cols-[1fr_21rem]">
-          <div className="grid gap-5 md:grid-cols-[1fr_1.35fr] md:items-start">
-            {/* Two stacked columns on wide screens so no card is stretched to match its neighbour. On phones the order is BMI, summary, suggestions, calendar. */}
-            <div className="contents md:block md:space-y-5">
-              <div className="order-1"><BmiCard weightKg={rec.weightKg} heightM={rec.heightCm / 100} /></div>
-              <div className="order-3"><Suggestions rec={rec} /></div>
+        {showSkeleton ? <DashboardSkeleton /> : (
+          <div className="mt-8 grid gap-5 xl:grid-cols-[1fr_21rem]">
+            <div className="grid gap-5 md:grid-cols-[1fr_1.35fr] md:items-start">
+              {/* Two stacked columns on wide screens so no card is stretched to match its neighbour. On phones the order is BMI, summary, suggestions, calendar. */}
+              <div className="contents md:block md:space-y-5">
+                <div className="order-1"><BmiCard weightKg={rec.weightKg} heightM={rec.heightCm / 100} start={!loading} /></div>
+                <div className="order-3"><Suggestions rec={rec} /></div>
+              </div>
+              <div className="contents md:block md:space-y-5">
+                <div className="order-2"><FitnessSummary rec={rec} focus={focus} /></div>
+                <div className="order-4"><WeekCalendar /></div>
+              </div>
             </div>
-            <div className="contents md:block md:space-y-5">
-              <div className="order-2"><FitnessSummary rec={rec} focus={focus} /></div>
-              <div className="order-4"><WeekCalendar /></div>
-            </div>
+            <AskAivo context={{
+              page: 'Dashboard',
+              category: 'general',
+              persistConversations: true,
+              data: {
+                fitnessGoal: rec.goal,
+                experienceLevel: rec.level,
+                dailyCalorieTargetEstimate: rec.calories,
+                dailyProteinTargetEstimateGrams: rec.protein,
+                todayWorkoutFocus: focus,
+              },
+            }} />
           </div>
-          <AskAivo context={{
-            page: 'Dashboard',
-            category: 'general',
-            persistConversations: true,
-            data: {
-              fitnessGoal: rec.goal,
-              experienceLevel: rec.level,
-              dailyCalorieTargetEstimate: rec.calories,
-              dailyProteinTargetEstimateGrams: rec.protein,
-              todayWorkoutFocus: focus,
-            },
-          }} />
-        </div>
+        )}
       </main>
 
       <MenuDrawer open={menuOpen} onClose={closeMenu} name={userName()} rec={rec} onLogout={logout}

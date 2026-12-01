@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Activity, Droplet, Dumbbell, Flame, Zap } from 'lucide-react'
 import { BMI_SEGMENTS, bmiInfo } from '../../lib/recommend'
 
@@ -9,11 +10,39 @@ export const IconBox = ({ icon: Icon }) => (
   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/15 text-gold"><Icon size={16} /></span>
 )
 
+/* Eases a value from 0 to 1 whenever the card appears (login, register, or coming back to Home).
+   `start` lets the page hold the animation until its loading screen is gone. Skipped for reduced-motion users. */
+function useCountUp(target, start = true, duration = 1600) {
+  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const [p, setP] = useState(reduced ? 1 : 0)
+  useEffect(() => {
+    if (!start) return
+    if (reduced) { setP(1); return }
+    let raf, t0
+    const tick = (t) => {
+      t0 ??= t
+      const x = Math.min(1, (t - t0) / duration)
+      setP(1 - Math.pow(1 - x, 3))   // ease-out: fast at first, settles gently
+      if (x < 1) raf = requestAnimationFrame(tick)
+    }
+    setP(0)
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [start, target, duration, reduced])
+  return p
+}
+
 /* ---------- BMI: number and pill take the color of the user's category ---------- */
-export function BmiCard({ weightKg = 70, heightM = 1.73 }) {
-  const { bmi, category, color, message } = bmiInfo(weightKg, heightM)
-  const idx = BMI_SEGMENTS.findIndex((s) => s.label === category)
+export function BmiCard({ weightKg = 70, heightM = 1.73, start = true }) {
+  const { bmi: finalBmi, category, color: finalColor, message } = bmiInfo(weightKg, heightM)
+  const finalIdx = BMI_SEGMENTS.findIndex((s) => s.label === category)
+  const p = useCountUp(finalBmi, start)
+  const done = p >= 1
+  // While counting up, the number, marker and colour follow whichever segment the value is passing through.
+  const bmi = done ? finalBmi : finalBmi * p
+  const idx = done ? finalIdx : Math.max(0, BMI_SEGMENTS.filter((s) => bmi >= s.lo).length - 1)
   const seg = BMI_SEGMENTS[idx]
+  const color = done ? finalColor : seg.color
   const frac = Math.min(1, Math.max(0, (bmi - seg.lo) / (seg.hi - seg.lo)))
   const pos = Math.min(97, Math.max(3, (idx + frac) * 25))
   const date = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
