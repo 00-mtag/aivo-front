@@ -1,6 +1,6 @@
 import { Check, Dumbbell, Moon, X } from 'lucide-react'
-import { Card, CardTitle } from './ui'
 import { Link } from 'react-router-dom'
+import { Card, CardTitle, LinkButton, useGrow } from './ui'
 
 const STYLE = {
   done: { box: 'border-gold/60 bg-gold/10', icon: Check, text: 'text-gold', label: 'Done' },
@@ -11,27 +11,31 @@ const STYLE = {
 
 export default function WorkoutStrip({ progress, onDetails, root }) {
   const { days, totals, targets } = progress
+  const grown = useGrow()
   const hasPlan = days.some(d => d.plan) || totals.workoutsDone > 0
+  const maxMin = Math.max(1, ...days.map(d => d.minutes || 0))
   return (
-    <Card className="lg:col-span-8">
-      <CardTitle icon={Dumbbell} action={<button onClick={onDetails} className="text-xs text-gold hover:underline">See details</button>}>Workout progress</CardTitle>
+    <Card>
+      <CardTitle icon={Dumbbell} hint={`${totals.workoutsDone} of ${targets.workoutsPerWeek} done · ${totals.minutes} active minutes`}
+        action={<LinkButton onClick={onDetails}>See details</LinkButton>}>Workouts by day</CardTitle>
       {hasPlan ? (<>
-        <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-          {days.map(d => {
-            const s = STYLE[d.status], Icon = s.icon
+        <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          {days.map((d, i) => {
+            const s = STYLE[d.status] ?? STYLE.rest, Icon = s.icon
             return (
-              <div key={d.key} className={`flex flex-col items-center rounded-xl border px-1 py-3 text-center ${s.box} ${d.isToday ? 'ring-1 ring-gold' : ''}`}>
-                <p className="text-[11px] text-white/60 sm:text-xs">{d.label}</p>
-                <Icon size={18} className={`my-2 ${s.text}`} />
-                <p className={`text-[11px] font-semibold sm:text-xs ${s.text}`}>{d.status === 'done' ? `${d.minutes}m` : s.label}</p>
+              <div key={d.key} className={`flex flex-col items-center rounded-xl border px-0.5 py-3 text-center ${s.box} ${d.isToday ? 'ring-1 ring-gold' : ''}`}>
+                <p className="text-[11px] text-white/60 sm:text-xs">{d.isToday ? 'Today' : d.label}</p>
+                <div className="my-2 flex h-20 w-2.5 items-end overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                  <div className="w-full rounded-full bg-gold transition-all duration-1000 ease-out motion-reduce:transition-none"
+                    style={{ height: grown ? `${((d.minutes || 0) / maxMin) * 100}%` : '0%', transitionDelay: `${i * 70}ms` }} />
+                </div>
+                <Icon size={16} className={s.text} />
+                <p className={`mt-1 text-[10px] font-semibold sm:text-xs ${s.text}`}>{d.status === 'done' ? `${d.minutes}m` : s.label}</p>
               </div>
             )
           })}
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/50">
-          <p>{totals.workoutsDone} of {targets.workoutsPerWeek} weekly workouts done, {totals.minutes} active minutes.</p>
-          <p className="flex gap-3"><span className="text-gold">Done</span><span className="text-white/70">To do</span><span className="text-red-400">Missed</span><span>Rest</span></p>
-        </div>
+        <p className="mt-3 text-xs text-white/40">Taller bar means more active minutes that day.</p>
       </>) : (
         <div className="rounded-xl border border-dashed border-white/15 p-6 text-center">
           <p className="text-sm text-white/60">Start or create your workout plan. Completed workouts show up here day by day.</p>

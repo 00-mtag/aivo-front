@@ -1,39 +1,55 @@
-import { ChevronRight } from 'lucide-react'
-import { Ring } from './ui'
+import { Check, ChevronRight } from 'lucide-react'
+import { CountUp, ProgressBar, Ring, fmt, fmt1 } from './ui'
 
-// Compact, clickable summary. Opens the WeekDetail panel.
+// The headline summary: how far through the week's goals the user is.
 export default function WeekCard({ progress, onOpen }) {
-  const { totals, targets, days, range } = progress
+  const { totals, targets, days, range, weekOffset } = progress
   const goal = targets.workoutsPerWeek
+  const left = Math.max(0, goal - totals.workoutsDone)
+  const message = goal > 0 && left === 0 ? 'Weekly workout goal reached!'
+    : weekOffset === 0 ? `${left} more workout${left === 1 ? '' : 's'} to reach your goal`
+    : `${totals.workoutsDone} of ${goal} workouts done`
+  const bars = [
+    { label: 'Workouts', value: totals.workoutsDone, goal, text: `${totals.workoutsDone} / ${goal}` },
+    { label: 'Calories (daily avg.)', value: totals.avgCalories, goal: targets.calories, text: `${fmt(totals.avgCalories)} / ${fmt(targets.calories)}` },
+    { label: 'Water (daily avg.)', value: totals.avgWater, goal: targets.water, text: `${fmt1(totals.avgWater)} / ${fmt1(targets.water)} L` },
+  ]
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-haspopup="dialog"
-      className="group flex w-full items-center gap-3 rounded-2xl border border-gold/60 bg-black p-3 text-left transition hover:border-gold hover:bg-[#0b0b0b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold sm:gap-4 sm:p-4"
-    >
-      <Ring value={totals.workoutsDone} goal={goal} size={60} stroke={6}>
-        <span className="text-base font-extrabold leading-none text-gold">{totals.workoutsDone}<span className="text-[10px] font-medium text-white/50">/{goal}</span></span>
-      </Ring>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="text-sm font-bold text-white">This week</p>
-          <p className="truncate text-[11px] text-white/40">{range}</p>
+    <section className="pg-rise rounded-3xl border border-gold/50 bg-black p-4 sm:p-6">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+        <div className="flex items-center gap-4 sm:flex-col sm:text-center">
+          <Ring value={totals.workoutsDone} goal={goal} size={112} stroke={11}>
+            <span className="text-3xl font-extrabold text-gold"><CountUp value={totals.workoutsDone} /><span className="text-sm font-medium text-white/50">/{goal}</span></span>
+          </Ring>
+          <p className="text-xs text-white/50">workouts</p>
         </div>
-        <p className="truncate text-xs text-white/60">
-          {totals.workoutsDone} of {goal} workouts{totals.foodDays ? `, ${totals.avgCalories.toLocaleString()} kcal a day` : ''}
-        </p>
-        <div className="mt-2 flex gap-1.5" aria-hidden="true">
-          {days.map(d => (
-            <span key={d.key} className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${
-              d.status === 'done' ? 'bg-gold text-black' : d.isToday ? 'border border-gold text-gold' : 'bg-white/10 text-white/40'}`}>
-              {d.label[0]}
-            </span>
-          ))}
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-white/50">{weekOffset === 0 ? 'This week' : 'Week of'} · {range}</p>
+          <h2 className="mt-1 text-lg font-bold text-white sm:text-xl">{message}</h2>
+          <div className="mt-4 space-y-3">
+            {bars.map((b, i) => (
+              <div key={b.label}>
+                <div className="mb-1 flex justify-between gap-2 text-xs"><span className="text-white/70">{b.label}</span><span className="text-white/50">{b.text}</span></div>
+                <ProgressBar label={b.label} value={b.value} goal={b.goal} delay={i * 150} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-      <span className="hidden items-center gap-1 text-xs text-gold sm:flex">Details<ChevronRight size={16} className="transition group-hover:translate-x-0.5" /></span>
-      <ChevronRight size={18} className="text-gold sm:hidden" />
-    </button>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+        <ul className="flex gap-1.5" aria-label="Days with a completed workout">
+          {days.map(d => (
+            <li key={d.key} title={`${d.label}: ${d.status}`} aria-label={`${d.label}: ${d.status}`}
+              className={`grid h-7 w-7 place-items-center rounded-full text-[11px] font-semibold ${
+                d.status === 'done' ? 'bg-gold text-black' : d.isToday ? 'border border-gold text-gold' : 'bg-white/10 text-white/40'}`}>
+              {d.status === 'done' ? <Check size={14} /> : d.label[0]}
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={onOpen} aria-haspopup="dialog" className="group flex items-center gap-1 text-xs font-semibold text-gold">
+          Day-by-day details<ChevronRight size={16} className="transition group-hover:translate-x-0.5" />
+        </button>
+      </div>
+    </section>
   )
 }

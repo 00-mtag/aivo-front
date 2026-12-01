@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Coffee, Cookie, Flame, Moon, Pencil, Plus, Sparkles, Sun, Trash2 } from 'lucide-react'
 import Sidebar from '../components/dashboard/Sidebar'
 import AskAivoFloating from '../components/AskAivoFloating'
 import AddFoodModal, { Stepper } from '../components/nutrition/AddFoodModal'
+import EditItemModal from '../components/nutrition/EditItemModal'
 import GoalModal from '../components/nutrition/GoalModal'
 import AiWeekPlanModal from '../components/nutrition/AiWeekPlanModal'
+import { AnimatedBar, CalorieRing, MACRO_COLORS, MacroBar, NutritionStyles, Pop } from '../components/nutrition/NutritionWidgets'
 import { goldBtn } from '../components/workouts/Modal'
 import { api } from '../lib/api'
 import { getProfile, recommendedDailyCalories } from '../lib/profile'
@@ -17,15 +19,40 @@ const AI_SUGGESTIONS = ['Calculate my calorie and macro goals', 'Suggest a high-
 
 const fmt = (n) => Math.round(n).toLocaleString()
 const MACRO_ROWS = [
-  { key: 'protein', goalKey: 'daily_protein', label: 'Protein', color: '#38bdf8' },
-  { key: 'carbohydrates', goalKey: 'daily_carbohydrates', label: 'Carbs', color: '#fb923c' },
-  { key: 'fat', goalKey: 'daily_fat', label: 'Fat', color: '#f472b6' },
+  { key: 'protein', goalKey: 'daily_protein', label: 'Protein', color: MACRO_COLORS.protein },
+  { key: 'carbohydrates', goalKey: 'daily_carbohydrates', label: 'Carbs', color: MACRO_COLORS.carbohydrates },
+  { key: 'fat', goalKey: 'daily_fat', label: 'Fat', color: MACRO_COLORS.fat },
 ]
 const MEAL_MACRO_SHARES = { Breakfast: 0.25, Lunch: 0.35, Dinner: 0.30, Snack: 0.10 }
+const MEAL_ICONS = { Breakfast: Coffee, Lunch: Sun, Dinner: Moon, Snack: Cookie }
+const NOTE_CHIPS = ['Meal prepped', 'Ate out', 'Light portion']
 
-const Bar = ({ pct, color }) => (
-  <div className="h-2 rounded-full bg-white/10"><div className="h-2 rounded-full transition-all" style={{ width: `${Math.min(100, pct)}%`, background: color }} /></div>
-)
+function ItemRow({ item, food, fresh, onQty, onEdit, onRemove }) {
+  const name = food?.name ?? item.food_name ?? 'Removed food'
+  return (
+    <li className={`px-4 py-3 ${fresh ? 'nu-flash' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <button type="button" onClick={onEdit} aria-label={`Edit ${name}`} className="group min-w-0 flex-1 text-left">
+          <p className="truncate text-sm font-semibold transition group-hover:text-gold">{name}</p>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px] text-mute">
+            <span>{item.quantity} × {food ? `${food.serving_size} ${food.serving_unit}` : 'serving'}</span>
+            {MACRO_ROWS.map((m) => (
+              <span key={m.key} className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />{m.label[0]} {fmt(item[m.key])}</span>
+            ))}
+          </p>
+        </button>
+        <Pop trigger={Math.round(item.calories)} className="shrink-0 text-sm font-bold tabular-nums text-gold">{fmt(item.calories)} kcal</Pop>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <Stepper value={item.quantity} onChange={onQty} />
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={onEdit} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition hover:border-gold/60 hover:text-gold"><Pencil size={12} /> Edit</button>
+          <button type="button" aria-label={`Remove ${name}`} onClick={onRemove} className="grid h-8 w-8 place-items-center rounded-lg text-mute transition hover:bg-danger/10 hover:text-danger"><Trash2 size={16} /></button>
+        </div>
+      </div>
+    </li>
+  )
+}
 
 export default function Nutrition() {
   const rec = recommend(getProfile())
@@ -41,6 +68,8 @@ export default function Nutrition() {
   const [mealDoneError, setMealDoneError] = useState('')
   const [aiOpen, setAiOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1280px)').matches)
   const [aiWide, setAiWide] = useState(false)
+  const [editing, setEditing] = useState(null)   // { type, id } of the meal item being edited
+  const knownIds = useRef(null)
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1280px)')
@@ -50,6 +79,18 @@ export default function Nutrition() {
   }, [])
 
   const foodById = Object.fromEntries(foods.map((x) => [x.food_id, x]))
+
+  // Items we haven't seen before get a brief highlight so the person sees what was just added.
+  useEffect(() => {
+    if (status === 'loading') return
+    knownIds.current = new Set(meals.flatMap((m) => m.items.map((i) => i.meal_item_id)))
+  }, [meals, status])
+  const isNewItem = (id) => knownIds.current !== null && !knownIds.current.has(id)
+
+  // The foods you log most, offered as one-tap chips.
+  const useCount = {}
+  meals.forEach((m) => m.items.forEach((i) => { useCount[i.food_id] = (useCount[i.food_id] || 0) + 1 }))
+  const frequent = Object.entries(useCount).sort((a, b) => b[1] - a[1]).map(([id]) => foodById[id]).filter(Boolean).slice(0, 6)
   const dates = weekDates(weekOffset)
   const today = new Date()
   const todayYmd = toYmd(today)
@@ -60,7 +101,6 @@ export default function Nutrition() {
   const calGoal = goal.daily_calories || recommendedCalories
   const remaining = calGoal - totals.calories
   const mealOf = (type) => meals.find((m) => m.meal_date === selected && m.meal_type === type)
-  const hasMeals = (ymd) => meals.some((m) => m.meal_date === ymd && m.items.length)
   const markMealDone = async (type) => {
     setMealDoneSaving(type)
     setMealDoneError('')
@@ -158,13 +198,42 @@ export default function Nutrition() {
   const dateLabel = fromYmd(selected).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const weekLabel = `${dates[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${dates[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
 
+  const coach = totals.calories === 0
+    ? 'Nothing logged yet. Tap a meal below to start, or let AI plan your week.'
+    : remaining < -50
+      ? `You're ${fmt(-remaining)} kcal over today. A lighter next meal balances it out.`
+      : Math.abs(remaining) <= 50
+        ? "Right on target. Nice work."
+        : (goal.daily_protein - totals.protein) > 15
+          ? `${fmt(remaining)} kcal left, with about ${fmt(goal.daily_protein - totals.protein)} g of protein still to go.`
+          : `${fmt(remaining)} kcal left to fill today.`
+
+  const editMeal = editing ? mealOf(editing.type) : null
+  const editItem = editMeal?.items.find((i) => i.meal_item_id === editing.id) ?? null
+  const saveEdit = (newFood, qty) => {
+    const { type, id } = editing
+    if (newFood.food_id !== editItem.food_id) {
+      nu.removeItem(selected, type, id)
+      nu.addItem(selected, type, newFood, qty)
+    } else {
+      nu.setQty(selected, type, id, qty)
+    }
+    setEditing(null)
+  }
+
   return (
     <div className="min-h-screen bg-[#0d0d0d]">
+      <NutritionStyles />
       <Sidebar />
       <main className={`min-h-screen bg-[#161616] px-5 pb-28 pt-8 transition-[padding] sm:px-8 lg:ml-20 lg:rounded-tl-[2.5rem] lg:pb-12 ${aiOpen ? (aiWide ? 'xl:pr-[43rem] 2xl:pr-[51rem]' : 'xl:pr-[31rem] 2xl:pr-[35rem]') : ''}`}>
-        <header>
-          <h1 className="text-3xl font-bold sm:text-4xl">Meal Plan</h1>
-          <p className="mt-1 text-sm text-ink/80">Plan what you eat and hit your daily targets.</p>
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold sm:text-4xl">Meal Plan</h1>
+            <p className="mt-1 text-sm text-ink/80">Tap to add, adjust or swap foods. Your targets update as you go.</p>
+          </div>
+          <button type="button" onClick={() => setAiPlanOpen(true)} disabled={aiPlanSaving} className={`${goldBtn} group flex items-center gap-2`}>
+            <Sparkles size={16} className="transition-transform duration-500 group-hover:rotate-180" /> Let AI decide
+          </button>
         </header>
 
         {status === 'loading' ? (
@@ -180,10 +249,6 @@ export default function Nutrition() {
             )}
             {mealDoneError && <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger">{mealDoneError}</p>}
 
-            <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => setAiPlanOpen(true)} disabled={aiPlanSaving} className={`${goldBtn} flex items-center gap-2`}><Sparkles size={16} /> Let AI decide</button>
-            </div>
-
             {/* Week strip */}
             <section className="rounded-2xl border border-white/10 bg-card p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -192,43 +257,44 @@ export default function Nutrition() {
                   <p className="min-w-28 text-center text-sm font-semibold">{weekLabel}</p>
                   <button type="button" aria-label="Next week" onClick={() => changeWeek(1)} className="grid h-8 w-8 place-items-center rounded-full text-mute transition hover:bg-white/10 hover:text-ink"><ChevronRight size={18} /></button>
                 </div>
-                {(weekOffset !== 0 || selected !== todayYmd) && <button type="button" onClick={goToday} className="text-xs font-semibold text-gold hover:underline">Today</button>}
+                {(weekOffset !== 0 || selected !== todayYmd) && <button type="button" onClick={goToday} className="rounded-full border border-gold/50 px-3 py-1 text-xs font-semibold text-gold transition hover:bg-gold/10">Back to today</button>}
               </div>
               <div role="tablist" aria-label="Day" className="grid grid-cols-7 gap-1.5">
                 {dates.map((d) => {
                   const y = toYmd(d), on = y === selected
+                  const ratio = calGoal ? dayTotals(meals, y).calories / calGoal : 0
                   return (
                     <button key={y} type="button" role="tab" aria-selected={on} onClick={() => setSelected(y)}
-                      className={`relative rounded-xl py-2 text-center transition ${on ? 'bg-gold text-black' : 'border border-white/10 bg-black/20 hover:border-white/30'}`}>
+                      className={`rounded-xl px-1 py-2 text-center transition duration-200 active:scale-95 ${on ? 'scale-[1.04] bg-gold text-black shadow-lg shadow-gold/20' : `border bg-black/20 hover:border-white/30 ${y === todayYmd ? 'border-gold/60' : 'border-white/10'}`}`}>
                       <span className="block text-[10px] font-semibold">{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                       <span className="block text-base font-bold leading-tight">{d.getDate()}</span>
-                      {hasMeals(y) && <span className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${on ? 'bg-black' : 'bg-gold'}`} />}
-                      {y === todayYmd && !on && <span className="absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-gold" />}
+                      <span className={`mx-auto mt-1.5 block h-1 w-7 overflow-hidden rounded-full ${on ? 'bg-black/20' : 'bg-white/10'}`} aria-hidden="true">
+                        <span className="block h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${Math.min(100, ratio * 100)}%`, background: on ? '#111' : ratio > 1.05 ? '#ef4444' : '#d4af37' }} />
+                      </span>
                     </button>
                   )
                 })}
               </div>
+              <p className="mt-2 text-center text-[10px] text-mute">The small bar under each day shows how much of your calorie goal is planned.</p>
             </section>
 
             {/* Daily totals vs goals */}
-            <section className="rounded-2xl border border-gold/40 bg-card p-5">
+            <section className="rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/10 via-card to-card p-5">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs text-mute">{dateLabel}</p>
-                  <p className="mt-1 text-4xl font-extrabold">{fmt(totals.calories)} <span className="text-base font-medium text-mute">/ {fmt(calGoal)} kcal</span></p>
-                  <p className={`mt-1 text-xs ${remaining < 0 ? 'text-danger' : 'text-mute'}`}>{remaining >= 0 ? `${fmt(remaining)} kcal left` : `${fmt(-remaining)} kcal over your goal`}</p>
-                </div>
+                <p className="text-sm font-semibold">{dateLabel}</p>
                 <button type="button" onClick={() => setGoalOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-2 text-xs font-semibold transition hover:bg-white/5"><Pencil size={13} /> Edit goals</button>
               </div>
-              <div className="mt-3"><Bar pct={(totals.calories / calGoal) * 100} color={remaining < 0 ? '#ef4444' : '#d4af37'} /></div>
-              <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                {MACRO_ROWS.map(({ key, goalKey, label, color }) => (
-                  <div key={key}>
-                    <div className="mb-1.5 flex items-baseline justify-between text-xs"><span className="font-semibold">{label}</span><span className="text-mute">{fmt(totals[key])} / {fmt(goal[goalKey])} g</span></div>
-                    <Bar pct={goal[goalKey] ? (totals[key] / goal[goalKey]) * 100 : 0} color={color} />
-                  </div>
-                ))}
+              <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-5">
+                <div className="mx-auto sm:mx-0"><CalorieRing value={totals.calories} goal={calGoal} /></div>
+                <div className="grid min-w-[14rem] flex-1 gap-4">
+                  {MACRO_ROWS.map(({ key, goalKey, label, color }, i) => (
+                    <MacroBar key={key} label={label} value={totals[key]} goal={goal[goalKey]} color={color} delay={i * 150} />
+                  ))}
+                </div>
               </div>
+              <p className="mt-5 flex items-start gap-2 rounded-xl bg-black/20 px-3 py-2.5 text-xs text-ink/90">
+                <Flame size={14} className="mt-0.5 shrink-0 text-gold" />{coach}
+              </p>
             </section>
 
             {/* Meals */}
@@ -236,45 +302,75 @@ export default function Nutrition() {
               const meal = mealOf(type)
               const items = meal?.items ?? []
               const t = mealTotals(meal)
+              const Icon = MEAL_ICONS[type] ?? Plus
+              const target = calGoal * (MEAL_MACRO_SHARES[type] ?? 0.25)
+              const done = Boolean(meal?.is_done)
+              const quick = frequent.filter((f) => !items.some((i) => i.food_id === f.food_id)).slice(0, 3)
               return (
-                <section key={type} className="rounded-2xl border border-white/10 bg-card">
-                  <div className="flex items-center justify-between gap-3 p-4">
-                    <div>
-                      <h2 className="font-bold">{type}</h2>
-                      <p className="text-xs text-mute">{fmt(t.calories)} kcal · P {fmt(t.protein)} g · C {fmt(t.carbohydrates)} g · F {fmt(t.fat)} g</p>
+                <section key={type} className={`overflow-hidden rounded-2xl border bg-card transition-colors ${done ? 'border-emerald-400/30' : 'border-white/10'}`}>
+                  <div className="p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${done ? 'bg-emerald-400/15 text-emerald-300' : 'bg-gold/10 text-gold'}`}><Icon size={18} /></span>
+                        <div className="min-w-0">
+                          <h2 className="font-bold">{type}</h2>
+                          <p className="text-xs text-mute"><Pop trigger={Math.round(t.calories)}>{fmt(t.calories)}</Pop> of ~{fmt(target)} kcal suggested</p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button type="button" onClick={() => markMealDone(type)}
+                          disabled={!items.length || done || status !== 'online' || mealDoneSaving === type}
+                          className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed ${done ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300' : 'border-emerald-400/50 text-emerald-300 hover:bg-emerald-400/10 disabled:opacity-50'}`}>
+                          {done && <Check size={13} className="nu-check" />}
+                          {mealDoneSaving === type ? 'Saving...' : done ? 'Done' : 'Meal done'}
+                        </button>
+                        <button type="button" onClick={() => setAddFor(type)} className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-bold text-black transition hover:brightness-110 active:scale-95"><Plus size={14} /> Add food</button>
+                      </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button type="button" onClick={() => markMealDone(type)}
-                        disabled={!items.length || meal?.is_done || status !== 'online' || mealDoneSaving === type}
-                        className="rounded-full border border-emerald-400/50 px-3 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-400/10 disabled:cursor-not-allowed disabled:opacity-50">
-                        {mealDoneSaving === type ? 'Saving...' : meal?.is_done ? 'Done' : 'Meal Done'}
-                      </button>
-                      <button type="button" onClick={() => setAddFor(type)} className="flex items-center gap-1.5 rounded-full border border-gold/60 px-4 py-2 text-xs font-semibold text-gold transition hover:bg-gold/10"><Plus size={14} /> Add food</button>
-                    </div>
+                    <div className="mt-3"><AnimatedBar pct={target ? (t.calories / target) * 100 : 0} color={t.calories > target * 1.15 ? '#ef4444' : MACRO_COLORS.calories} height="h-1.5" /></div>
+                    <p className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-mute">
+                      {MACRO_ROWS.map((m) => <span key={m.key} className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ background: m.color }} />{m.label} {fmt(t[m.key])} g</span>)}
+                    </p>
                   </div>
+
                   {items.length === 0 ? (
-                    <p className="border-t border-white/10 px-4 py-4 text-sm text-mute">Nothing planned for {type.toLowerCase()} yet.</p>
+                    <div className="border-t border-white/10 px-4 py-4">
+                      <p className="text-sm text-mute">Nothing planned for {type.toLowerCase()} yet.</p>
+                      {quick.length > 0 && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] text-mute">Tap to add</span>
+                          {quick.map((f) => (
+                            <button key={f.food_id} type="button" onClick={() => nu.addItem(selected, type, f, 1)} className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/20 active:scale-95"><Plus size={12} />{f.name}</button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   ) : (
-                    <ul className="divide-y divide-white/10 border-t border-white/10">
-                      {items.map((item) => {
-                        const food = foodById[item.food_id]
-                        const name = food?.name ?? item.food_name ?? 'Removed food'
-                        return (
-                          <li key={item.meal_item_id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-semibold">{name}</p>
-                              <p className="text-[11px] text-mute">{item.quantity} × {food ? `${food.serving_size} ${food.serving_unit}` : 'serving'} · P {fmt(item.protein)} C {fmt(item.carbohydrates)} F {fmt(item.fat)}</p>
-                            </div>
-                            <span className="text-sm font-semibold text-gold">{fmt(item.calories)} kcal</span>
-                            <Stepper value={item.quantity} onChange={(q) => nu.setQty(selected, type, item.meal_item_id, q)} />
-                            <button type="button" aria-label={`Remove ${name}`} onClick={() => nu.removeItem(selected, type, item.meal_item_id)} className="grid h-8 w-8 place-items-center rounded-lg text-mute transition hover:bg-danger/10 hover:text-danger"><Trash2 size={16} /></button>
-                          </li>
-                        )
-                      })}
-                    </ul>
+                    <>
+                      <ul className="divide-y divide-white/10 border-t border-white/10">
+                        {items.map((item) => (
+                          <ItemRow key={item.meal_item_id} item={item} food={foodById[item.food_id]} fresh={isNewItem(item.meal_item_id)}
+                            onQty={(q) => nu.setQty(selected, type, item.meal_item_id, q)}
+                            onEdit={() => setEditing({ type, id: item.meal_item_id })}
+                            onRemove={() => nu.removeItem(selected, type, item.meal_item_id)} />
+                        ))}
+                      </ul>
+                      {quick.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3">
+                          <span className="text-[11px] text-mute">Quick add</span>
+                          {quick.map((f) => (
+                            <button key={f.food_id} type="button" onClick={() => nu.addItem(selected, type, f, 1)} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition hover:border-gold/60 hover:text-gold active:scale-95"><Plus size={12} />{f.name}</button>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
-                  <div className="border-t border-white/10 px-4 py-2">
-                    <input value={meal?.notes ?? ''} onChange={(e) => nu.setNote(selected, type, e.target.value)} maxLength={120} aria-label={`${type} note`} placeholder="Add a note for this meal..." className="w-full bg-transparent py-1.5 text-xs outline-none placeholder:text-mute/70" />
+
+                  <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-2.5">
+                    <input value={meal?.notes ?? ''} onChange={(e) => nu.setNote(selected, type, e.target.value)} maxLength={120} aria-label={`${type} note`} placeholder="Add a note..." className="min-w-[8rem] flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-mute/70" />
+                    {items.length > 0 && !meal?.notes && NOTE_CHIPS.map((n) => (
+                      <button key={n} type="button" onClick={() => nu.setNote(selected, type, n)} className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-mute transition hover:border-white/30 hover:text-ink">{n}</button>
+                    ))}
                   </div>
                 </section>
               )
@@ -285,8 +381,13 @@ export default function Nutrition() {
       </main>
 
       {addFor && (
-        <AddFoodModal mealType={addFor} foods={foods} onClose={() => setAddFor(null)} onCreate={nu.createFood}
-          onAdd={(food, qty) => { nu.addItem(selected, addFor, food, qty); setAddFor(null) }} />
+        <AddFoodModal mealType={addFor} foods={foods} frequent={frequent} onClose={() => setAddFor(null)} onCreate={nu.createFood}
+          onAdd={(food, qty) => nu.addItem(selected, addFor, food, qty)} />
+      )}
+      {editing && editItem && (
+        <EditItemModal mealType={editing.type} item={editItem} food={foodById[editItem.food_id]} foods={foods}
+          onClose={() => setEditing(null)} onCreate={nu.createFood} onSave={saveEdit}
+          onRemove={() => { nu.removeItem(selected, editing.type, editing.id); setEditing(null) }} />
       )}
       {goalOpen && (
         <GoalModal goal={goal} onClose={() => setGoalOpen(false)}

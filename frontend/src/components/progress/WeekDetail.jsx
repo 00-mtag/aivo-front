@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Droplet, Dumbbell, UtensilsCrossed, X } from 'lucide-react'
-import { ProgressBar, fmt } from './ui'
+import { ProgressBar, fmt, fmt1 } from './ui'
 
 const TABS = [
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
@@ -56,9 +56,9 @@ export default function WeekDetail({ progress, tab, onTab, onClose, root }) {
   const foodDays = days.filter(d => d.meals.length)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby="week-detail-title"
-        className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#121212] sm:max-w-2xl sm:rounded-3xl">
+        className="pg-rise flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-[#121212] sm:max-w-2xl sm:rounded-3xl">
         <header className="flex items-start justify-between gap-3 border-b border-white/10 p-4 sm:p-5">
           <div>
             <h2 id="week-detail-title" className="text-lg font-bold">Week details</h2>
@@ -132,7 +132,7 @@ export default function WeekDetail({ progress, tab, onTab, onClose, root }) {
 
           {tab === 'water' && (<>
             <div className="grid grid-cols-2 gap-2">
-              <Mini label="Avg. a day" value={`${totals.avgWater} L`} />
+              <Mini label="Avg. a day" value={`${fmt1(totals.avgWater)} L`} />
               <Mini label="Daily goal" value={`${targets.water} L`} />
             </div>
             <div className="space-y-3 rounded-xl border border-white/10 bg-[#1a1a1a] p-3">
@@ -140,7 +140,7 @@ export default function WeekDetail({ progress, tab, onTab, onClose, root }) {
                 <div key={d.key} className="flex items-center gap-3">
                   <span className="w-9 text-xs text-white/60">{d.label}</span>
                   <div className="flex-1"><ProgressBar value={d.water} goal={targets.water} color={d.water >= targets.water ? 'bg-emerald-400' : 'bg-gold'} /></div>
-                  <span className="w-12 text-right text-xs text-white/60">{d.water} L</span>
+                  <span className="w-12 text-right text-xs text-white/60">{fmt1(d.water)} L</span>
                 </div>
               ))}
             </div>

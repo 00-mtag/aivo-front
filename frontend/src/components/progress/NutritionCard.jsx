@@ -1,19 +1,22 @@
-import { Droplet, Flame, UtensilsCrossed, Wheat } from 'lucide-react'
+import { Beef, Droplet, Flame, Nut, UtensilsCrossed, Wheat } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Card, CardTitle, ProgressBar, fmt } from './ui'
+import { Card, CardTitle, CountUp, LinkButton, ProgressBar, fmt } from './ui'
 
-function Row({ icon: Icon, label, value, goal, unit, over }) {
+function Row({ icon: Icon, label, value = 0, goal, unit, delay, warnOver }) {
+  const dp = unit === 'L' ? 1 : 0
+  const show = n => n.toLocaleString(undefined, { maximumFractionDigits: dp })
   const diff = goal - value
+  const warn = warnOver && value > goal * 1.1
+  const status = diff > 0 ? `${show(diff)} ${unit} left` : diff === 0 ? 'Goal reached' : `${show(-diff)} ${unit} over goal`
+  const reached = !warnOver && diff <= 0
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs">
-        <span className="flex items-center gap-1.5 text-white/80"><Icon size={14} className="text-gold" />{label}</span>
-        <span className="text-white/50">{fmt(value)} / {fmt(goal)} {unit}</span>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+        <span className="flex items-center gap-2 text-white/80"><Icon size={15} className="text-gold" />{label}</span>
+        <span className="text-xs text-white/50"><span className="font-semibold text-white"><CountUp value={value} decimals={dp} /></span> / {show(goal)} {unit}</span>
       </div>
-      <ProgressBar value={value} goal={goal} color={over ? 'bg-red-500' : 'bg-gold'} />
-      <p className={`mt-1 text-[11px] ${over ? 'text-red-400' : 'text-white/40'}`}>
-        {over ? `${fmt(-diff)} ${unit} over` : `${unit === 'L' ? Math.round(diff * 10) / 10 : fmt(diff)} ${unit} left`}
-      </p>
+      <ProgressBar label={label} value={value} goal={goal} delay={delay} color={warn ? 'bg-red-500' : reached ? 'bg-emerald-400' : 'bg-gold'} />
+      <p className={`mt-1 text-[11px] ${warn ? 'text-red-400' : reached ? 'text-emerald-400' : 'text-white/40'}`}>{status}</p>
     </div>
   )
 }
@@ -28,8 +31,8 @@ export default function NutritionCard({ progress, onDetails, root }) {
   const wat = live ? today.water : totals.avgWater
   const empty = !cal && !pro && !carbs && !fat && !wat
   return (
-    <Card className="lg:col-span-4">
-      <CardTitle icon={UtensilsCrossed} action={<button onClick={onDetails} className="text-xs text-gold hover:underline">See details</button>}>
+    <Card>
+      <CardTitle icon={UtensilsCrossed} hint="Compared with your daily goals" action={<LinkButton onClick={onDetails}>See details</LinkButton>}>
         {live ? 'Nutrition today' : 'Daily average'}
       </CardTitle>
       {empty ? (
@@ -39,11 +42,11 @@ export default function NutritionCard({ progress, onDetails, root }) {
         </div>
       ) : (
         <div className="space-y-4">
-          <Row icon={Flame} label="Calories" value={cal} goal={targets.calories} unit="kcal" over={cal > targets.calories * 1.1} />
-          <Row icon={UtensilsCrossed} label="Protein" value={pro} goal={targets.protein} unit="g" />
-          <Row icon={Wheat} label="Carbs" value={carbs} goal={targets.carbohydrates} unit="g" />
-          <Row icon={Droplet} label="Fat" value={fat} goal={targets.fat} unit="g" />
-          <Row icon={Droplet} label="Water" value={wat} goal={targets.water} unit="L" />
+          <Row icon={Flame} label="Calories" value={cal} goal={targets.calories} unit="kcal" delay={0} warnOver />
+          <Row icon={Beef} label="Protein" value={pro} goal={targets.protein} unit="g" delay={100} />
+          <Row icon={Wheat} label="Carbs" value={carbs} goal={targets.carbohydrates} unit="g" delay={200} />
+          <Row icon={Nut} label="Fat" value={fat} goal={targets.fat} unit="g" delay={300} />
+          <Row icon={Droplet} label="Water" value={wat} goal={targets.water} unit="L" delay={400} />
         </div>
       )}
     </Card>
