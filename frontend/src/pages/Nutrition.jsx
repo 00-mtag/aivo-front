@@ -6,7 +6,7 @@ import AddFoodModal, { Stepper } from '../components/nutrition/AddFoodModal'
 import EditItemModal from '../components/nutrition/EditItemModal'
 import GoalModal from '../components/nutrition/GoalModal'
 import AiWeekPlanModal from '../components/nutrition/AiWeekPlanModal'
-import { AnimatedBar, CalorieRing, MACRO_COLORS, MacroBar, NutritionStyles, Pop } from '../components/nutrition/NutritionWidgets'
+import { AnimatedBar, Burst, CalorieRing, MACRO_COLORS, MacroBar, NutritionSkeleton, NutritionStyles, Pop, Toast, rise } from '../components/nutrition/NutritionWidgets'
 import { goldBtn } from '../components/workouts/Modal'
 import { api } from '../lib/api'
 import { getProfile, recommendedDailyCalories } from '../lib/profile'
@@ -27,10 +27,29 @@ const MEAL_MACRO_SHARES = { Breakfast: 0.25, Lunch: 0.35, Dinner: 0.30, Snack: 0
 const MEAL_ICONS = { Breakfast: Coffee, Lunch: Sun, Dinner: Moon, Snack: Cookie }
 const NOTE_CHIPS = ['Meal prepped', 'Ate out', 'Light portion']
 
+/* Cache: the last loaded plan is kept in memory (and sessionStorage) so switching panels shows it instantly
+   while fresh data loads quietly in the background. Remove this key on logout. */
+const CACHE_KEY = 'aivo:nutrition:snapshot:v1'
+let memorySnapshot = null
+const readSnapshot = () => {
+  if (memorySnapshot) return memorySnapshot
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY)
+    if (raw) memorySnapshot = JSON.parse(raw)
+  } catch { /* storage unavailable or corrupt: just load normally */ }
+  return memorySnapshot
+}
+const writeSnapshot = (snapshot) => {
+  memorySnapshot = snapshot
+  try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(snapshot)) } catch { /* too large or blocked: memory cache still works */ }
+}
+
 function ItemRow({ item, food, fresh, onQty, onEdit, onRemove }) {
   const name = food?.name ?? item.food_name ?? 'Removed food'
+  const [leaving, setLeaving] = useState(false)
+  const leave = () => { setLeaving(true); setTimeout(onRemove, 220) }
   return (
-    <li className={`px-4 py-3 ${fresh ? 'nu-flash' : ''}`}>
+    <li className={`px-4 py-3 transition-[transform,opacity] duration-200 ${fresh ? 'nu-flash nu-slide-r' : 'nu-fade'} ${leaving ? 'translate-x-6 opacity-0' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <button type="button" onClick={onEdit} aria-label={`Edit ${name}`} className="group min-w-0 flex-1 text-left">
           <p className="truncate text-sm font-semibold transition group-hover:text-gold">{name}</p>
@@ -47,7 +66,7 @@ function ItemRow({ item, food, fresh, onQty, onEdit, onRemove }) {
         <Stepper value={item.quantity} onChange={onQty} />
         <div className="flex items-center gap-1">
           <button type="button" onClick={onEdit} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition hover:border-gold/60 hover:text-gold"><Pencil size={12} /> Edit</button>
-          <button type="button" aria-label={`Remove ${name}`} onClick={onRemove} className="grid h-8 w-8 place-items-center rounded-lg text-mute transition hover:bg-danger/10 hover:text-danger"><Trash2 size={16} /></button>
+          <button type="button" aria-label={`Remove ${name}`} onClick={leave} className="grid h-8 w-8 place-items-center rounded-lg text-mute transition hover:bg-danger/10 hover:text-danger"><Trash2 size={16} /></button>
         </div>
       </div>
     </li>
@@ -57,7 +76,14 @@ function ItemRow({ item, food, fresh, onQty, onEdit, onRemove }) {
 export default function Nutrition() {
   const rec = recommend(getProfile())
   const nu = useNutrition(rec)
-  const { status, meals, goal, foods } = nu
+  const { status } = nu
+  // While the hook is (re)loading, show the last known data instead of a blank screen.
+  const cached = status === 'loading' ? readSnapshot() : null
+  const meals = cached?.meals ?? nu.meals
+  const goal = cached?.goal ?? nu.goal
+  const foods = cached?.foods ?? nu.foods
+  const loading = status === 'loading' && !cached
+  const refreshing = status === 'loading' && Boolean(cached)
   const [selected, setSelected] = useState(() => toYmd(new Date()))
   const [weekOffset, setWeekOffset] = useState(0)
   const [addFor, setAddFor] = useState(null)      // meal type whose "Add food" modal is open
@@ -70,6 +96,10 @@ export default function Nutrition() {
   const [aiWide, setAiWide] = useState(false)
   const [editing, setEditing] = useState(null)   // { type, id } of the meal item being edited
   const knownIds = useRef(null)
+  const [weekDir, setWeekDir] = useState(0)       // -1 / 1 = slide direction after changing week
+  const [celebrate, setCelebrate] = useState('')  // meal type that was just marked done
+  const [toast, setToast] = useState(null)
+  const notify = (message, action = {}) => setToast({ id: Date.now(), message, ...action })
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1280px)')
@@ -79,6 +109,10 @@ export default function Nutrition() {
   }, [])
 
   const foodById = Object.fromEntries(foods.map((x) => [x.food_id, x]))
+
+  useEffect(() => {
+    if (status !== 'loading' && goal) writeSnapshot({ meals, goal, foods })
+  }, [status, meals, goal, foods])
 
   // Items we haven't seen before get a brief highlight so the person sees what was just added.
   useEffect(() => {
@@ -106,6 +140,9 @@ export default function Nutrition() {
     setMealDoneError('')
     try {
       await nu.markDone(selected, type)
+      setCelebrate(type)
+      setTimeout(() => setCelebrate(''), 1000)
+      notify(`${type} marked done. Nice work!`)
     } catch (error) {
       setMealDoneError(error.message || 'The meal could not be marked done.')
     } finally {
@@ -115,10 +152,11 @@ export default function Nutrition() {
 
   const changeWeek = (delta) => {
     const idx = Math.max(0, dates.findIndex((d) => toYmd(d) === selected))
+    setWeekDir(delta)
     setWeekOffset(weekOffset + delta)
     setSelected(toYmd(weekDates(weekOffset + delta)[idx]))
   }
-  const goToday = () => { setWeekOffset(0); setSelected(todayYmd) }
+  const goToday = () => { setWeekDir(weekOffset > 0 ? -1 : weekOffset < 0 ? 1 : 0); setWeekOffset(0); setSelected(todayYmd) }
   const showMealDate = (dateString) => {
     const date = fromYmd(dateString)
     const monday = (day) => new Date(day.getFullYear(), day.getMonth(), day.getDate() - ((day.getDay() + 6) % 7))
@@ -149,6 +187,7 @@ export default function Nutrition() {
     try {
       nu.replaceWeekMeals(generatedPlan)
       setAiPlanOpen(false)
+      notify('Your meal plan is ready!')
     } finally {
       setAiPlanSaving(false)
     }
@@ -194,6 +233,22 @@ export default function Nutrition() {
     }
   }
 
+  const quickAdd = (type, food) => {
+    nu.addItem(selected, type, food, 1)
+    notify(`Added ${food.name} to ${type}`)
+  }
+  const removeWithUndo = (type, item) => {
+    const food = foodById[item.food_id]
+    nu.removeItem(selected, type, item.meal_item_id)
+    notify(`Removed ${food?.name ?? item.food_name ?? 'item'}`,
+      food ? { actionLabel: 'Undo', onAction: () => nu.addItem(selected, type, food, Number(item.quantity) || 1) } : {})
+  }
+
+  const hour = today.getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const upNext = selected === todayYmd ? (hour < 10 ? 'Breakfast' : hour < 15 ? 'Lunch' : hour < 20 ? 'Dinner' : 'Snack') : ''
+  const doneCount = MEAL_TYPES.filter((t) => mealOf(t)?.is_done).length
+
   const defaultCalories = recommendedCalories
   const dateLabel = fromYmd(selected).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const weekLabel = `${dates[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${dates[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
@@ -229,17 +284,23 @@ export default function Nutrition() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold sm:text-4xl">Meal Plan</h1>
-            <p className="mt-1 text-sm text-ink/80">Tap to add, adjust or swap foods. Your targets update as you go.</p>
+            <p className="nu-fade mt-1 text-sm text-ink/80">{greeting}! Tap to add, adjust or swap foods. Your targets update as you go.</p>
           </div>
-          <button type="button" onClick={() => setAiPlanOpen(true)} disabled={aiPlanSaving} className={`${goldBtn} group flex items-center gap-2`}>
-            <Sparkles size={16} className="transition-transform duration-500 group-hover:rotate-180" /> Let AI decide
+          <button type="button" onClick={() => setAiPlanOpen(true)} disabled={aiPlanSaving} className={`${goldBtn} group relative flex items-center gap-2 overflow-hidden`}>
+            <span aria-hidden="true" className="nu-sweep pointer-events-none absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+            <Sparkles size={16} className="nu-twinkle transition-transform duration-500 group-hover:rotate-180" /> Let AI decide
           </button>
         </header>
 
-        {status === 'loading' ? (
-          <p className="mt-10 text-sm text-mute">Loading your meal plan...</p>
+        {loading ? (
+          <NutritionSkeleton />
         ) : (
-          <div className="mt-6 max-w-3xl space-y-5">
+          <div className={`mt-6 max-w-3xl space-y-5 ${refreshing ? 'pointer-events-none' : ''}`} aria-busy={refreshing}>
+            {refreshing && (
+              <div role="status" aria-label="Refreshing your meal plan" className="h-0.5 overflow-hidden rounded-full bg-white/10">
+                <div className="nu-shimmer h-full w-1/3 bg-gold" />
+              </div>
+            )}
             {status === 'offline' && <p role="status" className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs text-amber-300">{nu.notice}</p>}
             {nu.syncError && (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger">
@@ -250,7 +311,7 @@ export default function Nutrition() {
             {mealDoneError && <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-xs text-danger">{mealDoneError}</p>}
 
             {/* Week strip */}
-            <section className="rounded-2xl border border-white/10 bg-card p-4">
+            <section className="nu-rise rounded-2xl border border-white/10 bg-card p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1">
                   <button type="button" aria-label="Previous week" onClick={() => changeWeek(-1)} className="grid h-8 w-8 place-items-center rounded-full text-mute transition hover:bg-white/10 hover:text-ink"><ChevronLeft size={18} /></button>
@@ -259,13 +320,13 @@ export default function Nutrition() {
                 </div>
                 {(weekOffset !== 0 || selected !== todayYmd) && <button type="button" onClick={goToday} className="rounded-full border border-gold/50 px-3 py-1 text-xs font-semibold text-gold transition hover:bg-gold/10">Back to today</button>}
               </div>
-              <div role="tablist" aria-label="Day" className="grid grid-cols-7 gap-1.5">
+              <div key={weekOffset} role="tablist" aria-label="Day" className={`grid grid-cols-7 gap-1.5 ${weekDir > 0 ? 'nu-slide-l' : weekDir < 0 ? 'nu-slide-r' : ''}`}>
                 {dates.map((d) => {
                   const y = toYmd(d), on = y === selected
                   const ratio = calGoal ? dayTotals(meals, y).calories / calGoal : 0
                   return (
                     <button key={y} type="button" role="tab" aria-selected={on} onClick={() => setSelected(y)}
-                      className={`rounded-xl px-1 py-2 text-center transition duration-200 active:scale-95 ${on ? 'scale-[1.04] bg-gold text-black shadow-lg shadow-gold/20' : `border bg-black/20 hover:border-white/30 ${y === todayYmd ? 'border-gold/60' : 'border-white/10'}`}`}>
+                      className={`rounded-xl px-1 py-2 text-center transition duration-200 active:scale-95 ${on ? 'scale-[1.04] bg-gold text-black shadow-lg shadow-gold/20' : `border bg-black/20 hover:-translate-y-0.5 hover:border-white/30 ${y === todayYmd ? 'border-gold/60' : 'border-white/10'}`}`}>
                       <span className="block text-[10px] font-semibold">{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                       <span className="block text-base font-bold leading-tight">{d.getDate()}</span>
                       <span className={`mx-auto mt-1.5 block h-1 w-7 overflow-hidden rounded-full ${on ? 'bg-black/20' : 'bg-white/10'}`} aria-hidden="true">
@@ -279,12 +340,12 @@ export default function Nutrition() {
             </section>
 
             {/* Daily totals vs goals */}
-            <section className="rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/10 via-card to-card p-5">
+            <section className="nu-rise rounded-2xl border border-gold/40 bg-gradient-to-br from-gold/10 via-card to-card p-5" style={rise(1)}>
               <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-semibold">{dateLabel}</p>
+                <div><p className="text-sm font-semibold">{dateLabel}</p><p className="mt-0.5 text-[11px] text-mute">{doneCount} of {MEAL_TYPES.length} meals done</p></div>
                 <button type="button" onClick={() => setGoalOpen(true)} className="flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-2 text-xs font-semibold transition hover:bg-white/5"><Pencil size={13} /> Edit goals</button>
               </div>
-              <div className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-5">
+              <div key={selected} className="nu-fade mt-4 flex flex-wrap items-center gap-x-8 gap-y-5">
                 <div className="mx-auto sm:mx-0"><CalorieRing value={totals.calories} goal={calGoal} /></div>
                 <div className="grid min-w-[14rem] flex-1 gap-4">
                   {MACRO_ROWS.map(({ key, goalKey, label, color }, i) => (
@@ -292,13 +353,13 @@ export default function Nutrition() {
                   ))}
                 </div>
               </div>
-              <p className="mt-5 flex items-start gap-2 rounded-xl bg-black/20 px-3 py-2.5 text-xs text-ink/90">
+              <p key={coach} className="nu-fade mt-5 flex items-start gap-2 rounded-xl bg-black/20 px-3 py-2.5 text-xs text-ink/90">
                 <Flame size={14} className="mt-0.5 shrink-0 text-gold" />{coach}
               </p>
             </section>
 
             {/* Meals */}
-            {MEAL_TYPES.map((type) => {
+            {MEAL_TYPES.map((type, mi) => {
               const meal = mealOf(type)
               const items = meal?.items ?? []
               const t = mealTotals(meal)
@@ -307,24 +368,25 @@ export default function Nutrition() {
               const done = Boolean(meal?.is_done)
               const quick = frequent.filter((f) => !items.some((i) => i.food_id === f.food_id)).slice(0, 3)
               return (
-                <section key={type} className={`overflow-hidden rounded-2xl border bg-card transition-colors ${done ? 'border-emerald-400/30' : 'border-white/10'}`}>
+                <section key={`${selected}-${type}`} style={rise(mi + 2)} className={`nu-rise overflow-hidden rounded-2xl border bg-card transition-[border-color,box-shadow] duration-300 hover:shadow-lg hover:shadow-black/30 ${done ? 'border-emerald-400/30' : 'border-white/10 hover:border-white/20'}`}>
                   <div className="p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${done ? 'bg-emerald-400/15 text-emerald-300' : 'bg-gold/10 text-gold'}`}><Icon size={18} /></span>
                         <div className="min-w-0">
-                          <h2 className="font-bold">{type}</h2>
+                          <h2 className="flex items-center gap-2 font-bold">{type}{upNext === type && !done && <span className="nu-breathe rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-bold text-gold">Up next</span>}</h2>
                           <p className="text-xs text-mute"><Pop trigger={Math.round(t.calories)}>{fmt(t.calories)}</Pop> of ~{fmt(target)} kcal suggested</p>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <button type="button" onClick={() => markMealDone(type)}
                           disabled={!items.length || done || status !== 'online' || mealDoneSaving === type}
-                          className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed ${done ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300' : 'border-emerald-400/50 text-emerald-300 hover:bg-emerald-400/10 disabled:opacity-50'}`}>
+                          className={`relative flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold transition active:scale-95 disabled:cursor-not-allowed ${done ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300' : 'border-emerald-400/50 text-emerald-300 hover:bg-emerald-400/10 disabled:opacity-50'}`}>
+                          <Burst show={celebrate === type} />
                           {done && <Check size={13} className="nu-check" />}
                           {mealDoneSaving === type ? 'Saving...' : done ? 'Done' : 'Meal done'}
                         </button>
-                        <button type="button" onClick={() => setAddFor(type)} className="flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-bold text-black transition hover:brightness-110 active:scale-95"><Plus size={14} /> Add food</button>
+                        <button type="button" onClick={() => setAddFor(type)} className="group flex items-center gap-1.5 rounded-full bg-gold px-4 py-2 text-xs font-bold text-black transition hover:brightness-110 active:scale-95"><Plus size={14} className="transition-transform duration-300 group-hover:rotate-90" /> Add food</button>
                       </div>
                     </div>
                     <div className="mt-3"><AnimatedBar pct={target ? (t.calories / target) * 100 : 0} color={t.calories > target * 1.15 ? '#ef4444' : MACRO_COLORS.calories} height="h-1.5" /></div>
@@ -335,12 +397,12 @@ export default function Nutrition() {
 
                   {items.length === 0 ? (
                     <div className="border-t border-white/10 px-4 py-4">
-                      <p className="text-sm text-mute">Nothing planned for {type.toLowerCase()} yet.</p>
+                      <div className="flex items-center gap-3"><span className="nu-float grid h-8 w-8 place-items-center rounded-full bg-white/5 text-mute"><Icon size={15} /></span><p className="text-sm text-mute">Nothing planned for {type.toLowerCase()} yet.</p></div>
                       {quick.length > 0 && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <span className="text-[11px] text-mute">Tap to add</span>
                           {quick.map((f) => (
-                            <button key={f.food_id} type="button" onClick={() => nu.addItem(selected, type, f, 1)} className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/20 active:scale-95"><Plus size={12} />{f.name}</button>
+                            <button key={f.food_id} type="button" onClick={() => quickAdd(type, f)} className="flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/20 active:scale-95"><Plus size={12} />{f.name}</button>
                           ))}
                         </div>
                       )}
@@ -352,14 +414,14 @@ export default function Nutrition() {
                           <ItemRow key={item.meal_item_id} item={item} food={foodById[item.food_id]} fresh={isNewItem(item.meal_item_id)}
                             onQty={(q) => nu.setQty(selected, type, item.meal_item_id, q)}
                             onEdit={() => setEditing({ type, id: item.meal_item_id })}
-                            onRemove={() => nu.removeItem(selected, type, item.meal_item_id)} />
+                            onRemove={() => removeWithUndo(type, item)} />
                         ))}
                       </ul>
                       {quick.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-4 py-3">
                           <span className="text-[11px] text-mute">Quick add</span>
                           {quick.map((f) => (
-                            <button key={f.food_id} type="button" onClick={() => nu.addItem(selected, type, f, 1)} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition hover:border-gold/60 hover:text-gold active:scale-95"><Plus size={12} />{f.name}</button>
+                            <button key={f.food_id} type="button" onClick={() => quickAdd(type, f)} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold transition hover:border-gold/60 hover:text-gold active:scale-95"><Plus size={12} />{f.name}</button>
                           ))}
                         </div>
                       )}
@@ -391,7 +453,7 @@ export default function Nutrition() {
       )}
       {goalOpen && (
         <GoalModal goal={goal} onClose={() => setGoalOpen(false)}
-          onSave={(g) => { nu.saveGoal(g); setGoalOpen(false) }}
+          onSave={(g) => { nu.saveGoal(g); setGoalOpen(false); notify('Goals updated') }}
           onReset={() => { nu.resetGoal(); setGoalOpen(false) }} />
       )}
       {aiPlanOpen && (
@@ -401,6 +463,7 @@ export default function Nutrition() {
           onSave={saveGeneratedWeek}
           onClose={() => { if (!aiPlanSaving) setAiPlanOpen(false) }} />
       )}
+      <Toast toast={toast} onClose={() => setToast(null)} />
       <AskAivoFloating
         open={aiOpen}
         onOpen={() => setAiOpen(true)}

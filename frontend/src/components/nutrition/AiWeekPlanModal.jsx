@@ -3,6 +3,7 @@ import { Minus, Plus } from 'lucide-react'
 import Modal, { Field, fieldClass, ghostBtn, goldBtn } from '../workouts/Modal'
 import { api, errorsFrom } from '../../lib/api'
 import { fromYmd, toYmd } from '../../lib/nutrition'
+import { PlanningLoader } from './NutritionWidgets'
 
 const MAX_CALORIES = 5000
 const stepBtn = 'grid h-8 w-8 place-items-center rounded-full border border-white/20 transition hover:bg-white/10 disabled:opacity-30'
@@ -119,7 +120,8 @@ export default function AiWeekPlanModal({ defaultCalories, macroTargets, startDa
           Your saved allergies and dietary preferences are checked against the food ingredients. AIVO retries once if a conflict is found; if it still cannot avoid an allergen, the plan will not be saved.
           Ingredient details can be incomplete, so review meals before eating. Calorie estimates are not medical advice.
         </p>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {busy && <PlanningLoader />}
+        {error && <p role="alert" className="nu-fade text-sm text-danger">{error}</p>}
         <div className="flex justify-end gap-3 pt-1">
           <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
           <button type="button" onClick={generate} disabled={busy} className={goldBtn}>{busy ? 'Planning your meals...' : 'Create plan through Sunday'}</button>

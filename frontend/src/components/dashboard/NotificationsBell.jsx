@@ -295,7 +295,7 @@ export default function NotificationsBell({ rec, focus, plans, root = '/app', on
       <button ref={btnRef} type="button" onClick={toggle}
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} aria-haspopup="dialog" aria-expanded={open} aria-controls="notifications-panel"
         className="grid h-10 w-10 place-items-center rounded-xl transition hover:bg-white/5" style={{ position: 'relative' }}>
-        <Bell size={26} />
+        <Bell size={26} className={unread > 0 ? 'dash-bell' : ''} />
         {unread > 0 && (
           <span aria-hidden="true"
             style={{ position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9999, background: '#ef4444', color: '#fff', fontSize: 10, fontWeight: 700, lineHeight: '18px', textAlign: 'center', boxShadow: '0 0 0 2px #161616' }}>
@@ -306,7 +306,7 @@ export default function NotificationsBell({ rec, focus, plans, root = '/app', on
 
       {open && createPortal(
         <div ref={panelRef} id="notifications-panel" role="dialog" aria-label="Notifications"
-          className="overflow-hidden rounded-2xl border border-white/10 bg-[#121212] text-white shadow-2xl"
+          className="dash-pop overflow-hidden rounded-2xl border border-white/10 bg-[#121212] text-white shadow-2xl"
           style={{ position: 'fixed', top: pos.top, right: pos.right, width: pos.width, maxHeight: pos.maxH, zIndex: 900, display: 'flex', flexDirection: 'column' }}>
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/10 px-4 py-3" style={{ flexShrink: 0 }}>
             <h2 className="text-sm font-bold">Notifications</h2>
@@ -333,7 +333,7 @@ export default function NotificationsBell({ rec, focus, plans, root = '/app', on
                 const isUnread = !state.read.includes(n.id)
                 const clickable = Boolean(n.to || n.action)
                 return (
-                  <li key={n.id} className={`flex items-start gap-3 px-4 py-3 ${isUnread ? 'bg-gold/[0.06]' : ''}`}>
+                  <li key={n.id} className={`flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03] ${isUnread ? 'bg-gold/[0.06]' : ''}`}>
                     <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#1b1b1b] text-gold"><Icon size={18} /></span>
                     <button type="button" onClick={() => (clickable ? select(n) : markRead(n.id))}
                       className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gold/60">

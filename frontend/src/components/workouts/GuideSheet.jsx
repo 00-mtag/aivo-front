@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList, Dumbbell, Play, Rocket, X } from 'lucide-react'
 import { goldBtn } from './Modal'
+import { WorkoutStyles } from './WorkoutUi'
 
 const STEPS = [
   { icon: Rocket, title: 'Welcome to Workouts', text: 'This is where you build workout plans, follow them step by step, and keep your week on track.',
@@ -32,14 +33,15 @@ export default function GuideSheet({ hasPlans, onClose, onCreate }) {
   const Icon = s.icon
 
   return (
-    <div className="fixed inset-0 z-[56] flex items-end justify-center bg-black/80 sm:items-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-label="How workouts work" className="w-full overflow-hidden rounded-t-3xl border border-white/10 bg-card sm:max-w-md sm:rounded-3xl">
+    <div className="wk-fade fixed inset-0 z-[56] flex items-end justify-center bg-black/80 sm:items-center sm:p-4">
+      <WorkoutStyles />
+      <div role="dialog" aria-modal="true" aria-label="How workouts work" className="wk-sheet w-full overflow-hidden rounded-t-3xl border border-white/10 bg-card sm:max-w-md sm:rounded-3xl">
         <div className="flex items-center justify-between px-5 pt-5">
           <p className="text-xs font-semibold text-mute">{i + 1} of {STEPS.length}</p>
           <button type="button" onClick={onClose} className="flex items-center gap-1 text-xs font-semibold text-mute transition hover:text-ink"><X size={14} /> Skip</button>
         </div>
-        <div className="px-6 pb-2 pt-4 text-center" key={i}>
-          <span className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-gold/15 text-gold"><Icon size={38} /></span>
+        <div className="wk-slide px-6 pb-2 pt-4 text-center" key={i}>
+          <span className="wk-float mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-gold/15 text-gold"><Icon size={38} /></span>
           <h2 ref={ref} tabIndex={-1} className="mt-5 text-2xl font-bold outline-none">{s.title}</h2>
           <p className="mt-2 text-sm text-ink/85">{s.text}</p>
           <ul className="mx-auto mt-5 max-w-xs space-y-2 text-left text-sm">

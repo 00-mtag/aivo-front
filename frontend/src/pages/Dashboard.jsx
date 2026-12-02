@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { DashStyles, QuickActions } from '../components/dashboard/DashUi'
 import { Menu } from 'lucide-react'
 import Sidebar from '../components/dashboard/Sidebar'
 import AskAivo from '../components/dashboard/AskAivo'
@@ -134,11 +135,13 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-[#0d0d0d]">
+      <DashStyles />
       <Sidebar />
       <main className="min-h-screen bg-[#161616] px-5 pb-24 pt-8 sm:px-8 lg:ml-20 lg:rounded-tl-[2.5rem] lg:pb-10">
-        <header className="flex items-start justify-between">
+        <header className="dash-rise flex items-start justify-between">
           <div>
-            <h1 className="text-3xl font-bold sm:text-4xl">Welcome, {userName()}</h1>
+            <p className="text-xs text-mute">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+            <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Welcome, {userName()}</h1>
             <p className="mt-1 text-sm">{greeting}, start your day now.</p>
           </div>
           <div className="flex items-center gap-1 text-gold">
@@ -148,19 +151,22 @@ export default function Dashboard() {
           </div>
         </header>
 
+        {!showSkeleton && <QuickActions root={root} />}
+
         {showSkeleton ? <DashboardSkeleton /> : (
-          <div className="mt-8 grid gap-5 xl:grid-cols-[1fr_21rem]">
+          <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_21rem]">
             <div className="grid gap-5 md:grid-cols-[1fr_1.35fr] md:items-start">
               {/* Two stacked columns on wide screens so no card is stretched to match its neighbour. On phones the order is BMI, summary, suggestions, calendar. */}
               <div className="contents md:block md:space-y-5">
-                <div className="order-1"><BmiCard weightKg={rec.weightKg} heightM={rec.heightCm / 100} start={!loading} /></div>
-                <div className="order-3"><Suggestions rec={rec} /></div>
+                <div className="dash-rise order-1" style={{ animationDelay: '200ms' }}><BmiCard weightKg={rec.weightKg} heightM={rec.heightCm / 100} start={!loading} /></div>
+                <div className="dash-rise order-3" style={{ animationDelay: '360ms' }}><Suggestions rec={rec} /></div>
               </div>
               <div className="contents md:block md:space-y-5">
-                <div className="order-2"><FitnessSummary rec={rec} focus={focus} /></div>
-                <div className="order-4"><WeekCalendar /></div>
+                <div className="dash-rise order-2" style={{ animationDelay: '280ms' }}><FitnessSummary rec={rec} focus={focus} /></div>
+                <div className="dash-rise order-4" style={{ animationDelay: '440ms' }}><WeekCalendar /></div>
               </div>
             </div>
+            <div className="dash-rise" style={{ animationDelay: '520ms' }}>
             <AskAivo context={{
               page: 'Dashboard',
               category: 'general',
@@ -173,6 +179,7 @@ export default function Dashboard() {
                 todayWorkoutFocus: focus,
               },
             }} />
+            </div>
           </div>
         )}
       </main>

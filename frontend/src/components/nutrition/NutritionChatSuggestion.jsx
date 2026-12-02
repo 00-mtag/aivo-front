@@ -19,7 +19,7 @@ export default function NutritionChatSuggestion({ content }) {
   return (
     <div className="min-w-0 space-y-3 rounded-2xl rounded-tl-sm border border-gold/20 bg-black/20 p-3 sm:p-4">
       {days.map((day, dayIndex) => (
-        <section key={day.date ?? `meal-${dayIndex}`} className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <section key={day.date ?? `meal-${dayIndex}`} style={{ animationDelay: `${dayIndex * 90}ms` }} className="nu-rise space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
           {day.date && (
             <h3 className="flex items-center gap-2 text-sm font-bold text-gold">
               <CalendarDays size={15} />

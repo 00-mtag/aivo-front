@@ -124,8 +124,8 @@ export default function Suggestions({ rec }) {
           <span>{rec.perWeek} days / week</span>
         </div>
         <ul className="mt-3 divide-y divide-white/10 rounded-lg border border-white/10">
-          {shown.map((exercise) => (
-            <li key={exercise.exercise_id} className="flex items-center justify-between px-3 py-2 text-xs">
+          {shown.map((exercise, n) => (
+            <li key={exercise.exercise_id} style={{ animationDelay: `${n * 70}ms` }} className="dash-rise flex items-center justify-between px-3 py-2 text-xs">
               <span>{exercise.name}</span><span className="font-semibold text-gold">{sets} × {reps}</span>
             </li>
           ))}
@@ -133,7 +133,7 @@ export default function Suggestions({ rec }) {
         </ul>
         {exercises.length > shown.length && <p className="mt-1.5 text-[10px] text-mute">+ {exercises.length - shown.length} more available exercises for this goal</p>}
         {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
-        <button type="button" onClick={addToPlans} disabled={loading || saving || exercises.length === 0} className="mt-4 w-full rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={addToPlans} disabled={loading || saving || exercises.length === 0} className="mt-4 w-full rounded-full bg-gold px-5 py-2.5 text-sm font-bold text-black transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">
           {saving ? 'Saving plan...' : loading ? 'Loading exercises...' : 'Add to my plans'}
         </button>
       </div>
@@ -147,7 +147,7 @@ export default function Suggestions({ rec }) {
             ? `Today: ${Math.round(eaten.calories).toLocaleString()} of ${Math.round(nutrition.goal.daily_calories).toLocaleString()} kcal planned.`
             : `Your target is about ${nutrition.goal.daily_calories.toLocaleString()} kcal a day with ${nutrition.goal.daily_protein} g of protein. Build your meals for the week.`}
         </p>
-        <button type="button" onClick={() => navigate(`${root}/nutrition`)} className="mt-3 w-full rounded-full border border-gold/60 px-5 py-2 text-xs font-bold text-gold transition hover:bg-gold/10">
+        <button type="button" onClick={() => navigate(`${root}/nutrition`)} className="mt-3 w-full rounded-full border border-gold/60 px-5 py-2 text-xs font-bold text-gold transition hover:bg-gold/10 active:scale-[0.98]">
           {planned ? 'Open meal plan' : 'Create meal plan'}
         </button>
       </div>

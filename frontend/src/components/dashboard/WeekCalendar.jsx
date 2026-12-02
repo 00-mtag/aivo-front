@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Calendar, ChevronRight } from 'lucide-react'
+import { Calendar, Check, ChevronRight } from 'lucide-react'
 import { Card } from './Cards'
 import { DAYS, loadPlans } from '../../lib/workouts'
 
@@ -27,6 +27,21 @@ export default function WeekCalendar() {
         {rows.length > 0 && <button type="button" onClick={go} className="flex items-center gap-0.5 text-[11px] text-gold hover:underline">View all <ChevronRight size={12} /></button>}
       </div>
 
+      <ol className="mt-3 grid grid-cols-7 gap-1" aria-label="This week">
+        {DAYS.map((day, i) => {
+          const planned = rows.some((r) => r.i === i)
+          return (
+            <li key={day} aria-label={`${day}${planned ? ', workout planned' : ''}${i === todayIdx ? ', today' : ''}`} style={{ animationDelay: `${i * 50}ms` }}
+              className={`dash-rise flex flex-col items-center gap-1 rounded-lg py-1.5 ${i === todayIdx ? 'bg-gold/10 ring-1 ring-gold/60' : ''}`}>
+              <span className="text-[10px] text-mute">{day}</span>
+              <span className={`grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold ${planned ? 'bg-gold text-black' : 'bg-white/10 text-white/40'}`}>
+                {planned ? <Check size={12} /> : new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i).getDate()}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+
       {rows.length === 0 ? (
         <div className="mt-3 rounded-lg border border-dashed border-white/15 p-5 text-center">
           <p className="text-sm font-semibold">{plans.length === 0 ? 'Start or create your workout plan' : 'Nothing scheduled yet'}</p>
@@ -37,16 +52,16 @@ export default function WeekCalendar() {
         </div>
       ) : (
         <ul className="mt-3 divide-y divide-white/10 overflow-hidden rounded-lg border border-white/10">
-          {rows.map((r) => (
-            <li key={`${r.day}-${r.plan.id}`}>
-              <button type="button" onClick={go} className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-white/5 ${r.i === todayIdx ? 'bg-gold/10' : ''}`}>
+          {rows.map((r, n) => (
+            <li key={`${r.day}-${r.plan.id}`} className="dash-rise" style={{ animationDelay: `${150 + n * 60}ms` }}>
+              <button type="button" onClick={go} className={`group flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-white/5 ${r.i === todayIdx ? 'bg-gold/10' : ''}`}>
                 <span className="w-8 text-xs font-bold">{r.day}</span>
                 <span className="w-12 text-[10px] text-mute">{r.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-[11px] font-medium text-gold">{r.plan.name}</span>
                   <span className="block text-[10px] text-mute">{r.n} exercises · {r.plan.minutes} min</span>
                 </span>
-                {r.i === todayIdx && <span className="rounded-full bg-gold px-2 py-0.5 text-[9px] font-bold text-black">TODAY</span>}
+                {r.i === todayIdx ? <span className="rounded-full bg-gold px-2 py-0.5 text-[9px] font-bold text-black">TODAY</span> : <ChevronRight size={14} className="text-mute transition group-hover:translate-x-0.5 group-hover:text-gold" />}
               </button>
             </li>
           ))}

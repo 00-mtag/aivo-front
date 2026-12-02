@@ -4,7 +4,7 @@ import Modal, { Field, fieldClass, ghostBtn, goldBtn } from '../workouts/Modal'
 import { macrosFor } from '../../lib/nutrition'
 import { uid } from '../../lib/workouts'
 import { Stepper } from './AddFoodModal'
-import { MACRO_COLORS, MacroSliders, PORTIONS, chipCls } from './NutritionWidgets'
+import { MACRO_COLORS, MacroSliders, PORTIONS, Pop, chipCls } from './NutritionWidgets'
 
 const SWAP_SORTS = [
   { id: 'similar', label: 'Similar calories' },
@@ -97,7 +97,7 @@ export default function EditItemModal({ mealType, item, food, foods, onSave, onR
         <div className="mt-3 grid grid-cols-4 gap-2 text-center">
           {[['kcal', m.calories, item.calories, MACRO_COLORS.calories], ['Protein', m.protein, item.protein, MACRO_COLORS.protein], ['Carbs', m.carbohydrates, item.carbohydrates, MACRO_COLORS.carbohydrates], ['Fat', m.fat, item.fat, MACRO_COLORS.fat]].map(([k, v, was, c]) => (
             <div key={k} className="rounded-lg border border-white/10 bg-black/30 py-2">
-              <p className="text-sm font-bold tabular-nums transition-colors" style={{ color: c }}>{Math.round(v)}{delta(v, was)}</p>
+              <p className="text-sm font-bold tabular-nums transition-colors" style={{ color: c }}><Pop trigger={Math.round(v)}>{Math.round(v)}{delta(v, was)}</Pop></p>
               <p className="text-[10px] text-mute">{k}</p>
             </div>
           ))}
@@ -110,7 +110,7 @@ export default function EditItemModal({ mealType, item, food, foods, onSave, onR
         ))}
       </div>
 
-      <div className="mt-4">
+      <div key={tab} className="nu-fade mt-4">
         {tab === 'portion' && (
           <div>
             <p className="mb-2 text-xs font-semibold text-mute">How many servings?</p>

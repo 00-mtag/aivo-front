@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HelpCircle, Plus, RefreshCw, Sparkles } from 'lucide-react'
+import { Dumbbell, HelpCircle, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import Sidebar from '../components/dashboard/Sidebar'
 import AskAivoFloating from '../components/AskAivoFloating'
 import PlanCard from '../components/workouts/PlanCard'
@@ -13,6 +13,7 @@ import GuideSheet from '../components/workouts/GuideSheet'
 import GettingStarted from '../components/workouts/GettingStarted'
 import { ConfirmModal, ghostBtn, goldBtn } from '../components/workouts/Modal'
 import { Chip } from '../components/workouts/controls'
+import { PlanCardSkeleton, WeekStripSkeleton, WorkoutStyles, useBriefLoading } from '../components/workouts/WorkoutUi'
 import {
   DAYS, EQUIPMENT_IDS, GOALS, enrichExercise, exerciseCount, exerciseFits, isActive, loadEquipment, newPlan, normalizeWorkout,
   readPlanGear, saveEquipment, savePlans, uid, workoutBody,
@@ -183,6 +184,7 @@ export default function Workouts() {
   const shown = allPlans.filter((p) =>
     (statusFilter === 'all' || (statusFilter === 'active') === isActive(p)) && (goalFilter === 'all' || p.goal === goalFilter))
   const filtering = statusFilter !== 'all' || goalFilter !== 'all'
+  const filterLoading = useBriefLoading(`${statusFilter}|${goalFilter}`)   // a short skeleton when the filters change
 
   const savePlan = async (f) => {
     const { equipment, place, ...fields } = f
@@ -416,10 +418,11 @@ export default function Workouts() {
 
   return (
     <div className="min-h-screen bg-[#0d0d0d]">
+      <WorkoutStyles />
       <Sidebar />
       {/* When the AI panel is open on a wide screen it sits beside the page, so the page makes room for it */}
       <main className={`min-h-screen bg-[#161616] px-5 pb-28 pt-8 transition-[padding] sm:px-8 lg:ml-20 lg:rounded-tl-[2.5rem] lg:pb-12 ${aiOpen ? (aiWide ? 'xl:pr-[43rem] 2xl:pr-[51rem]' : 'xl:pr-[31rem] 2xl:pr-[35rem]') : ''}`}>
-        <header className="flex items-start justify-between gap-3">
+        <header className="wk-rise flex items-start justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold sm:text-4xl">Workouts</h1>
             <p className="mt-1 text-sm text-ink/80">Plan your week, then follow along step by step.</p>
@@ -440,13 +443,16 @@ export default function Workouts() {
         <div className="mt-6 max-w-3xl space-y-5">
           {showChecklist && <GettingStarted steps={checklist} onHide={hideChecklist} onShowGuide={() => setGuideOpen(true)} />}
 
+          {plansLoading && !hasPlans && <WeekStripSkeleton />}
+
           {hasPlans && (
             <WeekStrip plans={allPlans} done={doneDays} today={todayName()} selected={selectedDay} onSelect={setSelectedDay}
               onStart={(planId, day) => setSession({ planId, day })} onCreate={() => setPlanModal({ planId: null })} />
           )}
 
           {!plansLoading && !plansError && !hasPlans && (
-            <section className="rounded-2xl border border-dashed border-gold/40 bg-gold/5 p-6 text-center sm:p-8">
+            <section className="wk-rise rounded-2xl border border-dashed border-gold/40 bg-gold/5 p-6 text-center sm:p-8">
+              <span className="wk-float mx-auto mb-4 grid h-16 w-16 place-items-center rounded-3xl bg-gold/15 text-gold"><Dumbbell size={32} /></span>
               <h2 className="text-xl font-bold">Build your first workout plan</h2>
               <p className="mx-auto mt-2 max-w-md text-sm text-ink/80">Pick a goal, say where you train, and choose your days. It takes about a minute.</p>
               <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -457,8 +463,8 @@ export default function Workouts() {
           )}
 
           {hasPlans && (
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => setPlanModal({ planId: null })} className={`${goldBtn} flex items-center gap-2 !py-3`}><Plus size={18} /> Create a plan</button>
+            <div className="wk-rise flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => setPlanModal({ planId: null })} className={`${goldBtn} flex items-center gap-2 !py-3 active:scale-95`}><Plus size={18} /> Create a plan</button>
               <button type="button" onClick={() => setAiPlanOpen(true)} className={`${ghostBtn} flex items-center gap-2 !py-3`}><Sparkles size={16} /> Let AI build one</button>
             </div>
           )}
@@ -477,15 +483,16 @@ export default function Workouts() {
           )}
 
           <div className="space-y-3">
-            {plansLoading && [0, 1].map((n) => <div key={n} role="status" aria-label="Loading workouts" className="h-28 animate-pulse rounded-2xl border border-white/10 bg-card" />)}
+            {plansLoading && [0, 1].map((n) => <PlanCardSkeleton key={n} />)}
             {hasPlans && shown.length === 0 && (
               <div className="rounded-xl border border-dashed border-white/20 p-8 text-center">
                 <p className="font-semibold">No plans match these filters</p>
                 {filtering && <button type="button" onClick={() => { setStatusFilter('all'); setGoalFilter('all') }} className={`${ghostBtn} mt-4`}>Clear filters</button>}
               </div>
             )}
-            {shown.map((p) => (
-              <PlanCard key={p.id} plan={p} open={openId === p.id} isNew={newId === p.id}
+            {filterLoading ? shown.slice(0, 2).map((p) => <PlanCardSkeleton key={p.id} />) : shown.map((p, n) => (
+              <div key={p.id} className="wk-rise" style={{ animationDelay: `${n * 80}ms` }}>
+              <PlanCard plan={p} open={openId === p.id} isNew={newId === p.id}
                 onStart={(day) => setSession({ planId: p.id, day })}
                 onCalendar={() => setCalId(p.id)}
                 onToggle={() => setOpenId(openId === p.id ? null : p.id)}
@@ -495,6 +502,7 @@ export default function Workouts() {
                 onDeletePlan={() => setDeleting(p)}
                 onOpenExercise={(day, exercise, edit) => setExModal({ planId: p.id, day, exercise, edit })}
                 onAddExercise={(day) => setExModal({ planId: p.id, day, exercise: null })} />
+              </div>
             ))}
           </div>
         </div>
@@ -528,7 +536,7 @@ export default function Workouts() {
 
       {toast && (
         <div role="status" className="pointer-events-none fixed inset-x-0 bottom-24 z-[58] flex justify-center px-5 lg:bottom-8">
-          <p className="rounded-full border border-gold/40 bg-[#1c1c1c] px-5 py-2.5 text-sm font-semibold shadow-xl shadow-black/50">{toast}</p>
+          <p className="wk-rise rounded-full border border-gold/40 bg-[#1c1c1c] px-5 py-2.5 text-sm font-semibold shadow-xl shadow-black/50">{toast}</p>
         </div>
       )}
 

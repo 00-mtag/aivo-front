@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CalendarDays, CalendarPlus, ChevronDown, Copy, Dumb
 import { DAYS, DAY_NAMES, dayCount, exerciseCount, exerciseLine, exerciseTarget, isActive, placeLabel, planDescription, planWeeks } from '../../lib/workouts'
 import { ConfirmModal, ghostBtn, goldBtn } from './Modal'
 import { GOAL_META } from './controls'
+import { ExerciseListSkeleton, useBriefLoading } from './WorkoutUi'
 
 const SHOWN = 4
 const todayName = () => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()]
@@ -77,6 +78,7 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
   const firstDay = DAYS.find((d) => plan.schedule[d]?.length)
   const [day, setDay] = useState(plan.schedule[today]?.length ? today : firstDay ?? today)
   const [showAll, setShowAll] = useState(false)
+  const switching = useBriefLoading(day)   // a short skeleton when you change day
   const [removing, setRemoving] = useState(null)   // exercise waiting for a "yes, remove it"
   const list = plan.schedule[day] ?? []
   const visible = showAll ? list : list.slice(0, SHOWN)
@@ -102,7 +104,7 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
   const plural = (n) => `${n} exercise${n === 1 ? '' : 's'}`
 
   return (
-    <article className={`rounded-2xl border bg-card transition-colors ${open || isNew ? 'border-gold/60' : 'border-white/10'}`}>
+    <article className={`rounded-2xl border bg-card transition-[border-color,box-shadow] duration-300 hover:shadow-lg hover:shadow-black/30 ${open || isNew ? 'border-gold/60' : 'border-white/10'}`}>
       <div className="flex items-center gap-2 p-3 sm:gap-3 sm:p-4">
         <button type="button" onClick={onToggle} aria-expanded={open} aria-label={`${open ? 'Collapse' : 'Expand'} ${plan.name}`}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-gold">
@@ -151,7 +153,7 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
       )}
 
       {open && (
-        <div className="px-4 pb-5">
+        <div className="wk-drop px-4 pb-5">
           <div className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 pt-4">
             {stats.map(({ icon: Icon, value, label }) => (
               <div key={label} className="flex min-w-0 items-center gap-2 px-2 first:pl-0 sm:gap-2.5 sm:px-3">
@@ -176,7 +178,7 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
             <div role="tablist" aria-label="Weekly schedule" className="mt-3 grid grid-cols-7 gap-1.5">
               {DAYS.map((d) => (
                 <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => { setDay(d); setShowAll(false) }}
-                  className={`relative rounded-full py-2.5 text-xs font-semibold transition ${d === day ? 'bg-gold text-black' : 'border border-white/10 bg-black/20 hover:border-white/30'}`}>
+                  className={`relative rounded-full py-2.5 text-xs font-semibold transition active:scale-95 ${d === day ? 'bg-gold text-black' : 'border border-white/10 bg-black/20 hover:border-white/30'}`}>
                   {d}
                   {plan.schedule[d]?.length > 0 && <span className={`absolute right-1.5 top-1 h-1.5 w-1.5 rounded-full ${d === day ? 'bg-black' : 'bg-gold'}`} />}
                   {d === today && <span className={`absolute -bottom-0.5 left-1/2 h-0.5 w-3 -translate-x-1/2 rounded-full ${d === day ? 'bg-black' : 'bg-gold'}`} />}
@@ -186,14 +188,14 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
             <p className="mt-2 text-[11px] text-mute">{DAY_NAMES[day]}{day === today ? ' (today)' : ''}: {list.length ? plural(list.length) : 'rest day'}</p>
           </div>
 
-          {list.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-mute">{DAY_NAMES[day]} is a rest day. Add an exercise to make it a training day.</p>
+          {switching ? <ExerciseListSkeleton rows={Math.min(Math.max(list.length, 2), 4)} /> : list.length === 0 ? (
+            <p className="wk-rise mt-3 rounded-xl border border-dashed border-white/15 p-4 text-center text-sm text-mute">{DAY_NAMES[day]} is a rest day. Add an exercise to make it a training day.</p>
           ) : (
             <ul className="mt-3 divide-y divide-white/10 rounded-xl border border-white/10 bg-black/20">
               {visible.map((e, i) => {
                 const timed = exerciseTarget(e).timed
                 return (
-                  <li key={e.id} className="flex items-center gap-1 px-2 py-2 sm:gap-2 sm:px-3">
+                  <li key={e.id} style={{ animationDelay: `${i * 60}ms` }} className="wk-rise flex items-center gap-1 px-2 py-2 sm:gap-2 sm:px-3">
                     <button type="button" onClick={() => onOpenExercise(day, e, false)} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-left">
                       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-white/10 bg-[#101010] text-gold">{timed ? <Timer size={18} /> : <Dumbbell size={18} />}</span>
                       <span className="min-w-0">
@@ -222,7 +224,7 @@ export default function PlanCard({ plan, open, isNew, onStart, onCalendar, onTog
             </div>
           )}
 
-          <button type="button" onClick={() => onAddExercise(day)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-gold/50 py-3.5 text-sm font-semibold text-gold transition hover:bg-gold/10 active:scale-[0.99]">
+          <button type="button" onClick={() => onAddExercise(day)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-gold/50 py-3.5 text-sm font-semibold text-gold transition hover:bg-gold/10 active:scale-[0.98]">
             <Plus size={16} /> Add exercise to {DAY_NAMES[day]}
           </button>
 

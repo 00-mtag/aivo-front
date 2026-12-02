@@ -7,6 +7,7 @@ import {
   exerciseTarget, fmtDuration, inferMuscle,
 } from '../../lib/workouts'
 import { libraryAsCatalog, removeFromLibrary, saveToLibrary } from '../../lib/customExercises'
+import { ExerciseListSkeleton } from './WorkoutUi'
 
 const SET_CHIPS = [2, 3, 4, 5]
 const REP_CHIPS = [5, 6, 8, 10, 12, 15, 20, 25]
@@ -216,7 +217,7 @@ export default function ExerciseModal({
         )
       }
       return (
-        <li key={e.id} className="flex items-stretch gap-2">
+        <li key={e.id} className="wk-rise flex items-stretch gap-2">
           <button type="button" onClick={() => choose(e)}
             className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-white/10 bg-black/20 px-3 py-3 text-left transition hover:border-gold/60 active:scale-[0.99]">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/5 text-gold">{e.timed ? <Timer size={20} /> : <Dumbbell size={20} />}</span>
@@ -290,6 +291,7 @@ export default function ExerciseModal({
           {filtersOn && <button type="button" onClick={clear} className="font-semibold text-gold hover:underline">Clear filters</button>}
         </div>
         {exerciseNamesError && <p role="alert" className="mb-2 text-sm text-danger">{exerciseNamesError}</p>}
+        {loading && <ExerciseListSkeleton rows={4} />}
         {!loading && !exerciseNamesError && catalog.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-5 text-center text-sm text-mute">No exercises are available for this goal yet.</p>}
 
         {!loading && catalog.length > 0 && exact.length === 0 && (

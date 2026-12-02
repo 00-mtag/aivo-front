@@ -3,7 +3,7 @@ import { Check, Minus, Plus } from 'lucide-react'
 import Modal, { Field, fieldClass, ghostBtn, goldBtn } from '../workouts/Modal'
 import { macrosFor } from '../../lib/nutrition'
 import { uid } from '../../lib/workouts'
-import { MACRO_COLORS, MacroSliders, PORTIONS, chipCls } from './NutritionWidgets'
+import { MACRO_COLORS, MacroSliders, PORTIONS, Pop, chipCls } from './NutritionWidgets'
 
 export function Stepper({ value, onChange, min = 0.5, max = 20, step = 0.5 }) {
   const btn = 'grid h-8 w-8 place-items-center rounded-full border border-white/20 transition hover:bg-white/10 disabled:opacity-30'
@@ -139,7 +139,7 @@ export default function AddFoodModal({ mealType, foods, frequent = [], onAdd, on
         </div>
         <div className="mt-3 grid grid-cols-4 gap-2 text-center">
           {[['kcal', m.calories, MACRO_COLORS.calories], ['Protein', m.protein, MACRO_COLORS.protein], ['Carbs', m.carbohydrates, MACRO_COLORS.carbohydrates], ['Fat', m.fat, MACRO_COLORS.fat]].map(([k, v, c]) => (
-            <div key={k} className="rounded-lg border border-white/10 bg-black/20 py-2"><p className="text-sm font-bold tabular-nums" style={{ color: c }}>{Math.round(v * 10) / 10}</p><p className="text-[10px] text-mute">{k}</p></div>
+            <div key={k} className="rounded-lg border border-white/10 bg-black/20 py-2"><p className="text-sm font-bold tabular-nums" style={{ color: c }}><Pop trigger={v}>{Math.round(v * 10) / 10}</Pop></p><p className="text-[10px] text-mute">{k}</p></div>
           ))}
         </div>
         <div className="mt-5 flex justify-end gap-3">
@@ -171,10 +171,10 @@ export default function AddFoodModal({ mealType, foods, frequent = [], onAdd, on
       )}
 
       <ul className="mt-3 max-h-72 divide-y divide-white/10 overflow-y-auto rounded-xl border border-white/10">
-        {list.map((food) => {
+        {list.map((food, i) => {
           const done = justAdded === food.food_id
           return (
-            <li key={food.food_id} className={`flex items-center transition hover:bg-white/5 ${done ? 'bg-gold/10' : ''}`}>
+            <li key={food.food_id} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }} className={`nu-rise flex items-center transition hover:bg-white/5 ${done ? 'bg-gold/10' : ''}`}>
               <button type="button" onClick={() => { setPicked(food); setQty(1) }} className="min-w-0 flex-1 px-3 py-2.5 text-left">
                 <span className="block truncate text-sm font-semibold">{food.name}</span>
                 <span className="mt-0.5 block"><MacroDots food={food} /></span>

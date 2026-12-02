@@ -14,7 +14,7 @@ export function Chip({ active, onClick, children, className = '' }) {
   return (
     <button type="button" aria-pressed={active} onClick={onClick}
       className={`inline-flex min-h-[2.5rem] shrink-0 items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition active:scale-95 ${active ? 'border-gold bg-gold/15 text-ink' : 'border-white/10 bg-black/20 text-mute hover:border-white/30 hover:text-ink'} ${className}`}>
-      {active && <Check size={14} strokeWidth={3} className="text-gold" />}
+      {active && <Check size={14} strokeWidth={3} className="wk-pop text-gold" />}
       {children}
     </button>
   )
@@ -30,7 +30,7 @@ export function Tile({ selected, onClick, icon: Icon, title, desc, compact = fal
         <span className="block text-sm font-semibold text-ink">{title}</span>
         {desc && <span className="block truncate text-[11px] text-mute">{desc}</span>}
       </span>
-      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition ${selected ? 'border-gold bg-gold text-black' : 'border-white/20'}`}>{selected && <Check size={12} strokeWidth={3} />}</span>
+      <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition ${selected ? 'border-gold bg-gold text-black' : 'border-white/20'}`}>{selected && <Check size={12} strokeWidth={3} className="wk-pop" />}</span>
     </button>
   )
 }
@@ -49,7 +49,7 @@ export function Stepper({ value, onChange, min = 1, max = 20, step = 1, format =
   return (
     <div className="flex items-center justify-between gap-3" role="group" aria-label={label}>
       <button type="button" aria-label={`Decrease ${label ?? ''}`} onClick={() => bump(-step)} disabled={value <= min} className={btn}><Minus size={18} /></button>
-      <p className="min-w-[6rem] text-center text-3xl font-bold tabular-nums text-gold" aria-live="polite">{format(value)}</p>
+      <p key={String(value)} className="wk-bump min-w-[6rem] text-center text-3xl font-bold tabular-nums text-gold" aria-live="polite">{format(value)}</p>
       <button type="button" aria-label={`Increase ${label ?? ''}`} onClick={() => bump(step)} disabled={value >= max} className={btn}><Plus size={18} /></button>
     </div>
   )

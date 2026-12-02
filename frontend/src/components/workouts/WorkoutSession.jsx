@@ -4,6 +4,7 @@ import { DAY_NAMES, equipmentLabel, exerciseLine, exerciseTarget, fmtClock as fm
 import { api, errorsFrom } from '../../lib/api'
 import { ghostBtn, goldBtn } from './Modal'
 import { getProfile } from '../../lib/profile'
+import { Confetti, CountUp, WorkoutStyles } from './WorkoutUi'
 import { estimateKcal } from '../../lib/customExercises'
 
 const REST_TIMED = 30   // seconds of rest after a timed set
@@ -98,7 +99,7 @@ function SetTimer({ seconds, setNumber, totalSets, onComplete }) {
   const btn = 'grid h-12 w-12 place-items-center rounded-full border border-white/20 transition hover:bg-white/10 active:scale-95'
 
   return (
-    <div className="mt-6 rounded-3xl border border-white/10 bg-card p-6 text-center">
+    <div className="wk-rise mt-6 rounded-3xl border border-white/10 bg-card p-6 text-center">
       <p className="mb-4 text-xs text-mute">Set {setNumber} of {totalSets}</p>
       <Ring live={running ? live : undefined} fraction={prep != null ? 1 : started ? pausedFraction : 1}>
         {prep != null ? (
@@ -158,7 +159,7 @@ function RestTimer({ seconds, nextSet, totalSets, onDone }) {
   const small = 'rounded-full border border-sky-400/40 px-4 py-2.5 text-xs font-semibold text-sky-300 transition hover:bg-sky-400/10 active:scale-95'
 
   return (
-    <div className="mt-6 rounded-3xl border border-sky-400/40 bg-sky-400/10 p-6 text-center">
+    <div className="wk-pop mt-6 rounded-3xl border border-sky-400/40 bg-sky-400/10 p-6 text-center">
       <Ring live={live} tone="sky">
         <p className="text-[11px] font-bold tracking-widest text-sky-300">REST</p>
         <p className="text-6xl font-bold tabular-nums text-sky-400" aria-live="off">{fmt(left)}</p>
@@ -190,7 +191,7 @@ function SetsList({ sets, label, timed, locked, onToggle }) {
               aria-label={locked ? `Set ${k + 1} ${done ? 'done' : 'not done yet'}` : `${done ? 'Unmark' : 'Mark'} set ${k + 1} as done`}
               onClick={() => onToggle(k)}
               className={`grid h-11 w-11 place-items-center rounded-full border-2 transition active:scale-95 disabled:cursor-not-allowed ${done ? 'border-gold bg-gold text-black' : locked ? 'border-white/15 text-transparent' : 'border-white/30 text-transparent hover:border-gold hover:text-gold/60'}`}>
-              <Check size={18} strokeWidth={3} />
+              <Check size={18} strokeWidth={3} className={done ? 'wk-pop' : ''} />
             </button>
           </li>
         ))}
@@ -352,7 +353,8 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
   const nextSetNumber = Math.min(doneCount + 1, ex?.sets ?? 1)
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#0d0d0d]">
+    <div className="wk-fade fixed inset-0 z-[60] overflow-y-auto bg-[#0d0d0d]">
+      <WorkoutStyles />
       <div className="mx-auto flex min-h-full max-w-xl flex-col px-5 py-5">
         <header className="flex items-center justify-between">
           <div className="min-w-0"><p className="truncate text-sm font-bold">{plan.name}</p><p className="text-[11px] text-mute">{DAY_NAMES[day]}</p></div>
@@ -364,12 +366,12 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
 
         {!started ? (
           /* ---------- overview: what is coming ---------- */
-          <section className="flex flex-1 flex-col py-6">
+          <section className="wk-rise flex flex-1 flex-col py-6">
             <p className="text-[11px] font-semibold tracking-wide text-gold">READY?</p>
             <h1 className="mt-1 text-3xl font-bold">{DAY_NAMES[day]}'s workout</h1>
             <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-              {[[list.length, 'Exercises'], [totalSets, 'Total sets'], [`${plan.minutes} min`, 'Estimated']].map(([v, k]) => (
-                <div key={k} className="rounded-xl border border-white/10 bg-card p-3"><p className="text-xl font-bold text-gold">{v}</p><p className="text-[11px] text-mute">{k}</p></div>
+              {[[list.length, 'Exercises'], [totalSets, 'Total sets'], [`${plan.minutes} min`, 'Estimated']].map(([v, k], n) => (
+                <div key={k} style={{ animationDelay: `${150 + n * 90}ms` }} className="wk-pop rounded-xl border border-white/10 bg-card p-3"><p className="text-xl font-bold text-gold">{v}</p><p className="text-[11px] text-mute">{k}</p></div>
               ))}
             </div>
             <div className="mt-5">
@@ -384,7 +386,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
               {list.map((e, n) => {
                 const t = exerciseTarget(e)
                 return (
-                  <li key={e.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-card px-3 py-3">
+                  <li key={e.id} style={{ animationDelay: `${300 + n * 70}ms` }} className="wk-rise flex items-center gap-3 rounded-xl border border-white/10 bg-card px-3 py-3">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-bold">{n + 1}</span>
                     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{e.name}{e.custom && <span className="ml-2 rounded-md bg-gold/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-gold">Mine</span>}</span><span className="block text-xs text-mute">{exerciseLine(e)}</span></span>
                     <span className="text-gold" aria-label={t.timed ? 'Timed' : 'Reps'}>{t.timed ? <Timer size={18} /> : <Dumbbell size={18} />}</span>
@@ -396,28 +398,29 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
               <b className="text-ink/90">How it works:</b> for reps, do the set and tap the check. For timed exercises, a countdown runs for you. A rest timer starts between sets.
             </div>
             <div className="mt-auto pt-6">
-              <button type="button" disabled={list.length === 0} onClick={begin} className={`${goldBtn} flex w-full items-center justify-center gap-2 py-4 text-base`}><Play size={20} /> Start workout</button>
+              <button type="button" disabled={list.length === 0} onClick={begin} className={`${goldBtn} ${list.length ? 'wk-ring' : ''} flex w-full items-center justify-center gap-2 py-4 text-base active:scale-[0.98]`}><Play size={20} /> Start workout</button>
               {list.length === 0 && <p className="mt-2 text-center text-[11px] text-mute">This day has no exercises yet.</p>}
             </div>
           </section>
         ) : finished ? (
-          <section className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-            <span className="grid h-20 w-20 place-items-center rounded-full bg-gold/15 text-gold"><Trophy size={40} /></span>
+          <section className="wk-rise flex flex-1 flex-col items-center justify-center py-10 text-center">
+            <Confetti />
+            <span className="wk-pop grid h-20 w-20 place-items-center rounded-full bg-gold/15 text-gold"><span className="wk-float"><Trophy size={40} /></span></span>
             <h1 className="mt-5 text-3xl font-bold">Workout complete!</h1>
             <p className="mt-1 text-sm text-ink/80">Great job finishing {DAY_NAMES[day]}'s session.</p>
             <div className="mt-6 grid w-full grid-cols-2 gap-3 sm:grid-cols-4">
-              {[['Time', fmt(elapsed)], ['Done', done], ['Skipped', skipped], ['Calories burned', `${fmt(totalCaloriesBurned + ownKcal)} kcal`]].map(([k, v]) => (
-                <div key={k} className="rounded-xl border border-white/10 bg-card p-3"><p className="text-2xl font-bold text-gold">{v}</p><p className="text-[11px] text-mute">{k}</p></div>
+              {[['Time', fmt(elapsed)], ['Done', <CountUp key="d" value={done} />], ['Skipped', <CountUp key="s" value={skipped} />], ['Calories burned', <span key="c"><CountUp value={totalCaloriesBurned + ownKcal} /> kcal</span>]].map(([k, v], n) => (
+                <div key={k} style={{ animationDelay: `${250 + n * 90}ms` }} className="wk-pop rounded-xl border border-white/10 bg-card p-3"><p className="text-2xl font-bold text-gold">{v}</p><p className="text-[11px] text-mute">{k}</p></div>
               ))}
             </div>
             <p className="mt-2 text-[11px] text-mute">Calories are estimates based on exercise time, activity intensity, and body weight.{list.some((e) => e.custom) && ' Your own exercises use a general estimate (marked with ~) because they are not in the exercise catalog.'}</p>
             <ul className="mt-5 w-full space-y-2 text-left text-sm">
-              {list.map((e) => (
-                <li key={e.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-card px-4 py-2.5">
+              {list.map((e, n) => (
+                <li key={e.id} style={{ animationDelay: `${500 + n * 70}ms` }} className="wk-rise flex items-center justify-between rounded-lg border border-white/10 bg-card px-4 py-2.5">
                   <span>{e.name}</span>
                   <span className="text-right">
                     <span className={`block ${status[e.id] === 'done' ? 'text-green-400' : 'text-mute'}`}>{status[e.id] === 'done' ? 'Done' : 'Skipped'}</span>
-                    <span className="text-xs text-gold">{e.custom ? `~${kcalOwn(e, status)}` : fmt(calorieByWorkoutExercise[e.id] ?? 0)} kcal</span>
+                    <span className="text-xs text-gold">{e.custom ? `~${kcalOwn(e, status)}` : Math.round(calorieByWorkoutExercise[e.id] ?? 0)} kcal</span>
                   </span>
                 </li>
               ))}
@@ -425,7 +428,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
             <button type="button" onClick={onClose} className={`${goldBtn} mt-7 w-full py-3.5`}>Close</button>
           </section>
         ) : (
-          <section className="flex flex-1 flex-col py-6">
+          <section key={i} className="wk-slide flex flex-1 flex-col py-6">
             {recordError && (
               <div role="alert" className="mb-4 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
                 <p>Workout finished, but its progress could not be saved: {recordError}</p>
@@ -445,7 +448,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
               </div>
             )}
             <div className="flex gap-1.5" aria-hidden="true">
-              {list.map((e, n) => <span key={e.id} className={`h-1 flex-1 rounded-full ${n < i ? 'bg-gold' : n === i ? 'bg-gold/60' : 'bg-white/15'}`} />)}
+              {list.map((e, n) => <span key={e.id} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${n < i ? 'bg-gold' : n === i ? 'bg-gold/60' : 'bg-white/15'}`} />)}
             </div>
             <p className="mt-4 text-[11px] font-semibold tracking-wide text-gold">EXERCISE {i + 1} OF {list.length}</p>
             <h1 className="mt-1 text-3xl font-bold">{ex.name}</h1>
@@ -463,7 +466,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
             ) : timed && !allDone ? (
               <SetTimer key={`${ex.id}-set-${doneCount}`} seconds={targets[ex.id] ?? timedSec} setNumber={nextSetNumber} totalSets={ex.sets} onComplete={completeTimedSet} />
             ) : !timed && !allDone ? (
-              <div className="mt-6 rounded-3xl border border-white/10 bg-card p-6 text-center">
+              <div className="wk-rise mt-6 rounded-3xl border border-white/10 bg-card p-6 text-center">
                 <p className="text-xs text-mute">Set {nextSetNumber} of {ex.sets}</p>
                 <p className="mt-1 text-6xl font-bold text-gold">{ex.reps}<span className="ml-2 text-xl font-semibold text-ink/80">reps</span></p>
                 {ex.weight && <p className="mt-1 text-sm text-mute">with {ex.weight}</p>}
@@ -475,7 +478,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
 
             <div className="mt-auto pt-8">
               {list[i + 1] && <p className="mb-3 text-center text-xs text-mute">Up next: <span className="text-ink">{list[i + 1].name}</span> ({exerciseTarget(list[i + 1]).timed ? 'timed' : 'reps'})</p>}
-              <button type="button" disabled={!allDone || savingRecord} onClick={() => mark('done')} className={`${goldBtn} flex w-full items-center justify-center gap-2 py-4 text-base`}>
+              <button type="button" disabled={!allDone || savingRecord} onClick={() => mark('done')} className={`${goldBtn} flex w-full items-center justify-center gap-2 py-4 text-base active:scale-[0.98]`}>
                 <Check size={20} strokeWidth={3} /> {savingRecord ? 'Saving workout...' : i === list.length - 1 ? 'Done, finish workout' : 'Done, next exercise'}
               </button>
               {!allDone && <p className="mt-2 text-center text-[11px] text-mute">{timed ? 'Finish every set timer to continue.' : 'Check off every set to continue.'}</p>}
@@ -490,7 +493,7 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
 
       {confirmExit && (
         <div className="fixed inset-0 z-[61] grid place-items-center bg-black/70 p-4">
-          <div role="alertdialog" aria-modal="true" aria-label="End workout" className="w-full max-w-sm rounded-2xl border border-white/10 bg-card p-5">
+          <div role="alertdialog" aria-modal="true" aria-label="End workout" className="wk-sheet w-full max-w-sm rounded-2xl border border-white/10 bg-card p-5">
             <h2 className="text-lg font-bold">End this workout?</h2>
             <p className="mt-1 text-sm text-ink/90">Your progress will not be saved.</p>
             <div className="mt-5 flex justify-end gap-3">

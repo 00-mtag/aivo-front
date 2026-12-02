@@ -69,7 +69,7 @@ export default function GoalModal({ goal, onSave, onReset, onClose }) {
           </div>
           <p className="mt-1.5 text-[11px] text-mute">
             Calories from macros: protein {share(kcalP)}% · carbs {share(kcalC)}% · fat {share(kcalF)}%
-            {Math.abs(kcalAll - cal) > cal * 0.1 && <span className="text-amber-300"> — about {Math.round(kcalAll).toLocaleString()} kcal, not {cal.toLocaleString()}</span>}
+            {Math.abs(kcalAll - cal) > cal * 0.1 && <span className="nu-fade text-amber-300"> — about {Math.round(kcalAll).toLocaleString()} kcal, not {cal.toLocaleString()}</span>}
           </p>
         </div>
 
