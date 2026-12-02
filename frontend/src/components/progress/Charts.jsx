@@ -1,6 +1,10 @@
 import { useState } from 'react'
-import { Flame, Scale } from 'lucide-react'
+import { Flame, Scale, X } from 'lucide-react'
 import { Card, CardTitle, fmt, useGrow } from './ui'
+import WheelPicker from '../onboarding/WheelPicker'
+
+const WEIGHT_KG = Array.from({ length: 331 }, (_, i) => i + 20)
+const WEIGHT_DECIMALS = Array.from({ length: 100 }, (_, i) => i)
 
 export function CaloriesChart({ progress }) {
   const { days, targets, totals } = progress
@@ -41,9 +45,15 @@ export function CaloriesChart({ progress }) {
   )
 }
 
-export function WeightCard({ progress }) {
+export function WeightCard({ progress, onUpdate }) {
   const { series = [], start, now, change = 0 } = progress.weight
   const grown = useGrow()
+  const [open, setOpen] = useState(false)
+  const [weightCenti, setWeightCenti] = useState(Math.round((now ?? 70) * 100))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const wholeKg = Math.floor(weightCenti / 100)
+  const decimalKg = weightCenti % 100
   const w = 320, h = 110, pad = 10
   let chart = <p className="py-8 text-center text-sm text-white/50">Log your weight at least twice to see a trend.</p>
   if (series.length > 1) {
@@ -60,14 +70,62 @@ export function WeightCard({ progress }) {
     )
   }
   return (
-    <Card>
-      <CardTitle icon={Scale} hint="Since you started">Weight trend</CardTitle>
-      {chart}
-      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        {[['Start', start ?? '--'], ['Now', now ?? '--'], ['Change', `${change > 0 ? '+' : ''}${change}`]].map(([label, v]) => (
-          <div key={label} className="rounded-xl bg-white/5 py-2"><p className="text-xs text-white/50">{label}</p><p className="font-bold">{v} kg</p></div>
-        ))}
-      </div>
-    </Card>
+    <>
+      <Card>
+        <CardTitle icon={Scale} hint="Since you started" action={
+          <button type="button" onClick={() => { setWeightCenti(Math.round((now ?? 70) * 100)); setError(''); setOpen(true) }}
+            className="rounded-full border border-gold/60 px-3 py-1.5 text-xs font-semibold text-gold hover:bg-gold/10">Update weight</button>
+        }>Weight trend</CardTitle>
+        {chart}
+        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+          {[['Start', start ?? '--'], ['Now', now ?? '--'], ['Change', `${change > 0 ? '+' : ''}${change}`]].map(([label, v]) => (
+            <div key={label} className="rounded-xl bg-white/5 py-2"><p className="text-xs text-white/50">{label}</p><p className="font-bold">{v} kg</p></div>
+          ))}
+        </div>
+      </Card>
+
+      {open && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" onMouseDown={e => e.target === e.currentTarget && setOpen(false)}>
+          <form role="dialog" aria-modal="true" aria-labelledby="weight-modal-title"
+            className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#161616] p-5"
+            onSubmit={async e => {
+              e.preventDefault()
+              const value = weightCenti / 100
+              if (!Number.isFinite(value) || value < 20 || value > 350) { setError('Weight must be between 20 and 350 kg.'); return }
+              setSaving(true)
+              setError('')
+              try {
+                await onUpdate(value)
+                setOpen(false)
+              } catch (submitError) {
+                setError(submitError?.message || 'The weight could not be saved.')
+              } finally {
+                setSaving(false)
+              }
+            }}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="weight-modal-title" className="text-lg font-bold">Update weight</h2>
+                <p className="mt-1 text-xs text-white/50">Saved to today's progress record.</p>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white/5 text-white/70 hover:bg-white/10"><X size={18} /></button>
+            </div>
+            <p className="mt-5 text-xs font-medium text-white/70">Weight (kg)</p>
+            <div className="mt-3 flex items-center justify-center gap-1">
+              <WheelPicker label="Kilograms" options={WEIGHT_KG} index={wholeKg - 20}
+                onChange={i => setWeightCenti((i + 20) * 100 + (i + 20 === 350 ? 0 : decimalKg))} />
+              <span aria-hidden="true" className="-mt-4 text-xl font-bold text-gold">.</span>
+              <WheelPicker label="Hundredths" options={wholeKg === 350 ? [0] : WEIGHT_DECIMALS} index={decimalKg}
+                format={value => String(value).padStart(2, '0')}
+                onChange={i => setWeightCenti(wholeKg * 100 + i)} />
+            </div>
+            {error && <p role="alert" className="mt-3 text-sm text-red-400">{error}</p>}
+            <button type="submit" disabled={saving} className="mt-5 w-full rounded-full bg-gold py-3 text-sm font-bold text-black disabled:opacity-50">
+              {saving ? 'Saving...' : 'Save weight'}
+            </button>
+          </form>
+        </div>
+      )}
+    </>
   )
 }

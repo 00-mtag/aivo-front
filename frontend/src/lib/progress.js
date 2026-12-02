@@ -166,23 +166,35 @@ export function buildProgress(raw, weekOffset = 0) {
   const start = mondayOf(new Date())
   start.setDate(start.getDate() + weekOffset * 7)
 
+  const accountDate = String(raw.accountCreatedAt ?? '').slice(0, 10)
+  let earliestOffset = 0
+  let accountMonday = null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(accountDate)) {
+    const [year, month, day] = accountDate.split('-').map(Number)
+    accountMonday = mondayOf(new Date(year, month - 1, day))
+    const currentMonday = mondayOf(new Date())
+    earliestOffset = Math.round((accountMonday - currentMonday) / (7 * 24 * 60 * 60 * 1000))
+  }
+
   const days = DAY_LABELS.map((label, i) => {
     const date = new Date(start); date.setDate(start.getDate() + i)
     const key = toKey(date)
-    const workouts = raw.workoutLog.filter(w => w.date === key)
-    const meals = raw.mealLog.filter(m => m.date === key)
-    const plan = raw.workoutPlan.find(p => p.day === i)
+    const isBeforeAccount = Boolean(accountDate && key < accountDate)
+    const workouts = isBeforeAccount ? [] : raw.workoutLog.filter(w => w.date === key)
+    const meals = isBeforeAccount ? [] : raw.mealLog.filter(m => m.date === key)
+    const plan = isBeforeAccount ? undefined : raw.workoutPlan.find(p => p.day === i)
+    const water = isBeforeAccount ? 0 : round1(sum(raw.waterLog.filter(w => w.date === key), w => w.liters))
     const isToday = key === today, isFuture = key > today
     return {
-      key, label, date, shortDate: short(date), isToday, isFuture, plan,
-      status: workouts.length ? 'done' : plan ? (isToday || isFuture ? 'todo' : 'missed') : 'rest',
+      key, label, date, shortDate: short(date), isToday, isFuture, isBeforeAccount, plan,
+      status: isBeforeAccount ? 'before-account' : workouts.length ? 'done' : plan ? (isToday || isFuture ? 'todo' : 'missed') : 'rest',
       workouts, meals,
       minutes: sum(workouts, w => w.minutes),
       calories: sum(meals, m => m.calories),
       protein: sum(meals, m => m.protein),
       carbs: sum(meals, m => Number(m.carbs) || 0),
       fat: sum(meals, m => Number(m.fat) || 0),
-      water: round1(sum(raw.waterLog.filter(w => w.date === key), w => w.liters)),
+      water,
     }
   })
 
@@ -197,13 +209,27 @@ export function buildProgress(raw, weekOffset = 0) {
   const todayDay = days.find(d => d.isToday)
 
   // streak = consecutive days (ending today or yesterday) with a workout or a meal logged
-  const active = new Set([...raw.workoutLog, ...raw.mealLog].map(e => e.date))
+  const active = new Set(
+    [...raw.workoutLog, ...raw.mealLog]
+      .map(e => e.date)
+      .filter(date => !accountDate || date >= accountDate)
+  )
   let streak = 0
   const cursor = new Date()
+  const accountCursor = accountDate ? new Date(`${accountDate}T00:00:00`) : null
+  if (accountCursor && cursor < accountCursor) cursor.setTime(accountCursor.getTime())
   if (!active.has(toKey(cursor))) cursor.setDate(cursor.getDate() - 1)
-  while (active.has(toKey(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1) }
+  while (
+    (!accountCursor || cursor >= accountCursor)
+    && active.has(toKey(cursor))
+  ) {
+    streak++
+    cursor.setDate(cursor.getDate() - 1)
+  }
 
-  const weights = [...raw.weightLog].sort((a, b) => a.date.localeCompare(b.date))
+  const weights = [...raw.weightLog]
+    .filter(weight => !accountDate || weight.date >= accountDate)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   const startKg = weights[0]?.kg ?? raw.profile?.weightKg ?? null
   const nowKg = weights.length ? weights[weights.length - 1].kg : startKg
   const weight = { series: weights, start: startKg, now: nowKg, change: startKg != null ? round1(nowKg - startKg) : 0 }
@@ -239,6 +265,8 @@ export function buildProgress(raw, weekOffset = 0) {
 
   return {
     targets, days, hasData, insights, badges, weight, streak, weekOffset,
+    accountCreatedAt: accountDate,
+    earliestOffset,
     warnings: raw.warnings ?? [],
     range: `${short(start)} – ${short(days[6].date)}`,
     today: todayDay || null,

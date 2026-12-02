@@ -11,6 +11,8 @@ import WorkoutStrip from '../components/progress/WorkoutStrip'
 import NutritionCard from '../components/progress/NutritionCard'
 import { CaloriesChart, WeightCard } from '../components/progress/Charts'
 import { Badges, Insights } from '../components/progress/Highlights'
+import { api } from '../lib/api'
+import { todayKey } from '../lib/progress'
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -76,6 +78,13 @@ function ProgressBody() {
   // Works whether the hook returns the data directly, or wraps it as { progress, loading, error }.
   const p = hook.progress ?? hook
   const reload = hook.reload ?? hook.refetch
+  const updateWeight = async (weight) => {
+    await api.post('/progress', {
+      record_date: todayKey(),
+      weight: Number(weight.toFixed(2)),
+    })
+    if (typeof reload === 'function') reload()
+  }
   const shapeOk = Array.isArray(p.days) && p.totals && p.targets && p.weight
   // 'loading' | 'error' | 'ready'
   let status = hook.status ?? (hook.loading ? 'loading' : hook.error ? 'error' : 'ready')
@@ -93,7 +102,7 @@ function ProgressBody() {
         <div className="flex items-center gap-2">
         {offset !== 0 && <button type="button" onClick={() => setOffset(0)} className="rounded-full border border-gold/60 px-3 py-2 text-xs font-semibold text-gold hover:bg-gold/10">Back to this week</button>}
         <div className="flex items-center gap-1 rounded-full border border-white/10 bg-card p-1">
-          <button onClick={() => setOffset(o => o - 1)} aria-label="Previous week" className="grid h-8 w-8 place-items-center rounded-full text-gold hover:bg-white/5"><ChevronLeft size={18} /></button>
+          <button onClick={() => setOffset(o => Math.max(o - 1, p.earliestOffset ?? 0))} disabled={offset <= (p.earliestOffset ?? 0)} aria-label="Previous week" className="grid h-8 w-8 place-items-center rounded-full text-gold hover:bg-white/5 disabled:opacity-30"><ChevronLeft size={18} /></button>
           <span className="min-w-[8.5rem] text-center text-xs text-white/80">{offset === 0 ? 'This week' : p.range ?? ''}</span>
           <button onClick={() => setOffset(o => Math.min(o + 1, 0))} disabled={offset === 0} aria-label="Next week" className="grid h-8 w-8 place-items-center rounded-full text-gold hover:bg-white/5 disabled:opacity-30"><ChevronRight size={18} /></button>
         </div>
@@ -156,7 +165,7 @@ function ProgressBody() {
 
             {section === 'body' && (
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                <WeightCard progress={p} />
+                <WeightCard progress={p} onUpdate={updateWeight} />
                 <Badges progress={p} />
               </div>
             )}

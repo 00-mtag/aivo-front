@@ -8,13 +8,6 @@ const number = (value) => {
 }
 const dateKey = (value) => String(value ?? '').slice(0, 10)
 
-function weightInKg(value) {
-  const match = String(value ?? '').match(/\d+(?:\.\d+)?/)
-  if (!match) return null
-  const amount = Number(match[0])
-  return /\b(lb|lbs|pound|pounds)\b/i.test(String(value)) ? amount * 0.45359237 : amount
-}
-
 function mealEntries(meals, intakeRecords) {
   const intakeByMeal = new Map()
   for (const record of intakeRecords) {
@@ -75,34 +68,36 @@ export async function fetchProgressData({ force = false } = {}) {
     return fallback
   }
   const progress = progressResult.value
+  let accountCreatedAt = dateKey(progress.account_created_at)
+  if (!accountCreatedAt) {
+    try {
+      const user = JSON.parse(localStorage.getItem('aivo_user') ?? 'null')
+      accountCreatedAt = dateKey(user?.created_at)
+    } catch {
+      accountCreatedAt = ''
+    }
+  }
   const workouts = valueOf(workoutsResult, 'workout plans', { workouts: [] })
   const meals = valueOf(mealsResult, 'meals', { meals: [] })
   const goals = valueOf(goalsResult, 'nutrition goals', { nutrition_goals: [] })
 
   const weightLog = (progress.progress_records ?? [])
     .filter((record) => record.weight !== null && record.weight !== undefined)
-    .map((record) => ({ date: dateKey(record.record_date), kg: number(record.weight) }))
-
-  // The profile is only needed for a starting weight when there are no weight records yet.
-  let profile = null
-  if (!weightLog.length) {
-    try {
-      profile = (await get('/profile')).profile
-    } catch (error) {
-      if (error.response?.status !== 404) warnings.push('profile')
-    }
-  }
+    .map((record) => ({
+      id: Number(record.progress_id),
+      date: dateKey(record.record_date),
+      kg: number(record.weight),
+    }))
 
   const local = readAll()
   const goal = pickGoal((goals.nutrition_goals ?? []).map(normGoal))
   const activePlans = activeWorkoutPlans(workouts.workouts ?? [])
   const plannedDays = new Set(activePlans.map((plan) => plan.day))
-  const currentWeight = weightInKg(profile?.weight)
 
   return {
+    accountCreatedAt,
     warnings,
     profile: {
-      weightKg: weightLog.length ? null : currentWeight,
       targets: {
         calories: goal?.daily_calories || DEFAULT_TARGETS.calories,
         protein: goal?.daily_protein || DEFAULT_TARGETS.protein,

@@ -7,6 +7,7 @@ const STYLE = {
   todo: { box: 'border-white/25', icon: Dumbbell, text: 'text-white/80', label: 'To do' },
   missed: { box: 'border-red-500/40 bg-red-500/5', icon: X, text: 'text-red-400', label: 'Missed' },
   rest: { box: 'border-white/5 opacity-60', icon: Moon, text: 'text-white/40', label: 'Rest' },
+  'before-account': { box: 'border-white/5 opacity-40', icon: Moon, text: 'text-white/30', label: 'Not tracked' },
 }
 
 export default function WorkoutStrip({ progress, onDetails, root }) {
