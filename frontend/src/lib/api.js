@@ -6,6 +6,14 @@ export const api = axios.create({
   headers: { Accept: 'application/json' },
 })
 
+export function publicStorageUrl(path) {
+  const cleanPath = String(path ?? '').replace(/^\/+/, '')
+  if (!cleanPath) return ''
+  const apiUrl = import.meta.env.VITE_API_URL
+  if (!apiUrl) return `/storage/${cleanPath}`
+  return `${new URL(apiUrl, window.location.origin).origin}/storage/${cleanPath}`
+}
+
 
 
 api.interceptors.request.use((config) => {

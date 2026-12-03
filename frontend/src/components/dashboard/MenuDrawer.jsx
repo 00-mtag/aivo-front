@@ -391,6 +391,9 @@ function AboutView({ toast }) {
         <p className="mt-1 text-xs text-white/50">Your AI fitness and nutrition coach</p>
         <p className="mt-3 text-sm font-semibold">Version {APP_VERSION}</p>
       </div>
+      <p className="px-1 text-center text-[11px] text-white/50">
+        Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener noreferrer" className="font-semibold text-gold underline underline-offset-2">RepDB</a>
+      </p>
       <Section>
         <ButtonRow icon={Info} label="Copy app details" note="Version and browser info for support" onClick={copy} />
         <ButtonRow icon={SlidersHorizontal} label="Reload app" note="Fetch the latest version" onClick={() => window.location.reload()} />

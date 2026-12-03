@@ -60,12 +60,15 @@ export function parseWorkoutSuggestion(content) {
     }
     if (!name || /\b(warm.?up|cool.?down|stretching)\b/i.test(name)) continue
 
+    const instructionsMatch = details.match(/(?:^|[;|])\s*Instructions:\s*(.+?)(?=\s*[;|]\s*Purpose\s*:|$)/i)
+    const instructions = instructionsMatch?.[1].trim() || ''
     const purposeIndex = details.search(/\bPurpose:\s*/i)
     const purpose = purposeIndex >= 0 ? details.slice(purposeIndex).replace(/^Purpose:\s*/i, '').trim() : ''
-    if (purposeIndex >= 0) details = details.slice(0, purposeIndex).replace(/[;|,\s]+$/, '').trim()
+    if (instructionsMatch) details = details.replace(instructionsMatch[0], '').replace(/[;|,\s]+$/, '').trim()
+    if (purposeIndex >= 0) details = details.slice(0, details.search(/\bPurpose:\s*/i)).replace(/[;|,\s]+$/, '').trim()
 
     const day = days.find((item) => item.day === current)
-    if (day) day.exercises.push({ name, details, purpose })
+    if (day) day.exercises.push({ name, details, instructions, purpose })
   }
 
   const scheduledDays = days.filter((item) => item.exercises.length > 0)
@@ -91,6 +94,7 @@ export default function WorkoutChatSuggestion({ content }) {
                 <p>
                   <span className="font-semibold text-ink">{exercise.name}</span>
                   {exercise.details && <span className="text-mute"> - {exercise.details}</span>}
+                  {exercise.instructions && <span className="mt-1 block text-xs text-mute"><span className="font-semibold">Instructions:</span> {exercise.instructions}</span>}
                   {exercise.purpose && <span className="mt-1 block text-xs text-mute"><span className="font-semibold">Purpose:</span> {exercise.purpose}</span>}
                 </p>
               </li>

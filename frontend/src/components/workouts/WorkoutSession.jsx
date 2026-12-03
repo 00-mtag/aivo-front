@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, Dumbbell, Minus, Pause, Play, Plus, RotateCcw, SkipForward, Timer, Trophy, X } from 'lucide-react'
 import { DAY_NAMES, equipmentLabel, exerciseLine, exerciseTarget, fmtClock as fmt, inferEquipment } from '../../lib/workouts'
-import { api, errorsFrom } from '../../lib/api'
+import { api, errorsFrom, publicStorageUrl } from '../../lib/api'
 import { ghostBtn, goldBtn } from './Modal'
 import { getProfile } from '../../lib/profile'
 import { Confetti, CountUp, WorkoutStyles } from './WorkoutUi'
@@ -452,6 +452,8 @@ export default function WorkoutSession({ plan, day, onClose, onComplete }) {
             </div>
             <p className="mt-4 text-[11px] font-semibold tracking-wide text-gold">EXERCISE {i + 1} OF {list.length}</p>
             <h1 className="mt-1 text-3xl font-bold">{ex.name}</h1>
+            {ex.instructions && <p className="mt-2 text-sm leading-relaxed text-ink/80"><span className="font-semibold text-ink">How to:</span> {ex.instructions}</p>}
+            {ex.image_path && <img src={publicStorageUrl(ex.image_path)} alt={`Exercise demonstration: ${ex.name}`} className="mt-4 max-h-80 w-full rounded-xl border border-white/10 bg-white object-contain" />}
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px]">{ex.muscle}</span>
               {timed && <span className="flex items-center gap-1 rounded-md bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-gold"><Timer size={12} /> Timed</span>}

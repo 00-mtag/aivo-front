@@ -5,6 +5,6 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // In development, requests to /api go to the Laravel server (php artisan serve), so no CORS setup is needed.
-  server: { proxy: { '/api': 'http://localhost:8000' } },
+  // In development, API and public storage requests go to Laravel (php artisan serve).
+  server: { proxy: { '/api': 'http://localhost:8000', '/storage': 'http://localhost:8000' } },
 })

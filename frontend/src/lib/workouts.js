@@ -33,6 +33,8 @@ export function normalizeWorkout(workout) {
       sets: Number(item.sets) || 3,
       reps: item.reps ?? '10',
       muscle: item.muscle ?? item.catalog_muscle_group ?? MUSCLES[0],
+      instructions: item.instructions ?? '',
+      image_path: item.image_path ?? '',
       notes: item.notes ?? '',
       weight: item.weight ?? '',
       duration: item.duration ?? '',
