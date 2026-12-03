@@ -12,9 +12,8 @@ export default function ResetPassword() {
   const navigate = useNavigate()
   const query = new URLSearchParams(location.search)
   const token = query.get('token') ?? ''
+  const email = query.get('email') ?? ''
   const [form, setForm] = useState({
-    email: query.get('email') ?? '',
-    token,
     password: '',
     password_confirmation: '',
   })
@@ -31,11 +30,7 @@ export default function ResetPassword() {
     else if (form.password_confirmation !== form.password) next.password_confirmation = 'Passwords do not match.'
     setErrors(next)
     setFormError('')
-    if (!form.email) {
-      setFormError('Enter the email address that received the reset link.')
-      return
-    }
-    if (!form.token) {
+    if (!email || !token) {
       setFormError('This password reset link is invalid or expired. Request a new one.')
       return
     }
@@ -43,7 +38,7 @@ export default function ResetPassword() {
 
     setBusy(true)
     try {
-      const { data } = await resetPasswordRequest(form)
+      const { data } = await resetPasswordRequest({ ...form, email, token })
       saveSession(data)
       try {
         await refreshProfileFromServer()
@@ -62,7 +57,7 @@ export default function ResetPassword() {
     }
   }
 
-  if (!token) {
+  if (!email || !token) {
     return (
       <AuthLayout>
         <div className="rise">
@@ -84,7 +79,6 @@ export default function ResetPassword() {
       </div>
 
       <form onSubmit={submit} noValidate className="rise mt-6 space-y-5" style={{ animationDelay: '60ms' }}>
-        <TextField label="Email" type="email" name="email" autoComplete="email" value={form.email} onChange={set('email')} error={errors.email} />
         <div className="space-y-2.5">
           <TextField label="New password" type="password" name="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={errors.password} />
           <PasswordStrength password={form.password} />
