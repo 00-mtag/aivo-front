@@ -20,7 +20,20 @@ import LoadingScreen from '../components/LoadingScreen'
 import usePanelLoader, { resetPanelLoaders } from '../lib/usePanelLoader'
 import { clearCache } from '../lib/cache'
 
-function userName() {
+const NAME_SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv', 'v', 'phd', 'md'])
+
+// "Buyan, Ira Clark, P." -> "Ira" | "Ira Clark Buyan" -> "Ira" | "Ira Buyan, Jr." -> "Ira"
+function firstName(full) {
+  if (typeof full !== 'string') return 'there'
+  const parts = full.trim().replace(/\s+/g, ' ').split(',').map((p) => p.trim()).filter(Boolean)
+  if (!parts.length) return 'there'
+  // "Last, First Middle[, Suffix]": the first name is the first word after the first comma
+  if (parts.length > 1 && !NAME_SUFFIXES.has(parts[1].replace(/\./g, '').toLowerCase())) return parts[1].split(' ')[0]
+  return parts[0].split(' ')[0]
+}
+
+// The full name as saved. The menu drawer needs this so editing the profile never overwrites it with a first name only.
+function fullName() {
   try {
     const profileName = getProfile()?.name          // a name edited in the menu wins
     if (profileName) return profileName
@@ -28,6 +41,9 @@ function userName() {
     return u?.username ?? u?.name ?? 'there'
   } catch { return 'there' }
 }
+
+// Only the first name, for the "Welcome" heading
+function userName() { return firstName(fullName()) }
 
 function sessionUser() {
   try {
@@ -184,7 +200,7 @@ export default function Dashboard() {
         )}
       </main>
 
-      <MenuDrawer open={menuOpen} onClose={closeMenu} name={userName()} rec={rec} onLogout={logout}
+      <MenuDrawer open={menuOpen} onClose={closeMenu} name={fullName()} rec={rec} onLogout={logout}
         profile={getProfile()} accountUser={accountUser} onSaveProfile={saveProfileValues}
         onUpdateEmail={updateAccountEmail} onSendVerification={sendVerificationEmail} />
       {loading && <LoadingScreen message="Loading your dashboard" onDone={onLoaded} />}
